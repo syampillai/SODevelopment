@@ -45,6 +45,7 @@ public abstract class FixedAssetLocation extends InventoryLocation implements Of
         return systemEntityId;
     }
 
+    @Override
     public SystemEntity getSystemEntity() {
         return get(SystemEntity.class, systemEntityId);
     }

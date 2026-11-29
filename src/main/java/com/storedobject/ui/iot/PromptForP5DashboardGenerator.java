@@ -39,7 +39,7 @@ public class PromptForP5DashboardGenerator extends BlockSelector {
     private static void stringify(StringBuilder s, Map<String, Object> map, String name, int level) {
         String pad = StringUtility.padLeft("", level << 1);
         if(level == 0) {
-            s.append(" ").append(name).append(" =");
+            s.append(name).append(" =");
         } else {
             s.append(pad).append("[\"").append(name).append('"').append(",");
         }
@@ -122,8 +122,8 @@ public class PromptForP5DashboardGenerator extends BlockSelector {
 
     private void paint(DataSet.LimitStatus limitStatus, Map<String, Object> parent) {
         Map<String, Object> m = new HashMap<>();
-        parent.put("sensor", m);
         ValueLimit d = limitStatus.getValueDefinition();
+        parent.put("sensor-" + d.getName(), m);
         m.put("name", d.getName());
         m.put("label", d.getLabel());
         m.put("type", "value");
@@ -166,8 +166,8 @@ public class PromptForP5DashboardGenerator extends BlockSelector {
 
     private void paint(DataSet.AlarmStatus alarmStatus, Map<String, Object> parent) {
         Map<String, Object> m = new HashMap<>();
-        parent.put("sensor", m);
         AlarmSwitch d = alarmStatus.getValueDefinition();
+        parent.put("sensor-" + d.getName(), m);
         m.put("name", d.getName());
         m.put("label", d.getLabel());
         m.put("type", "On/Off");
@@ -186,27 +186,31 @@ public class PromptForP5DashboardGenerator extends BlockSelector {
             a = """
                 Create a standalone P5 sketch as per the following template.
                 Notes:
-                (1) If you want to use any images, use inline SVG images only.
-                (2) The whole drawing part should be scalable to fit the canvas size.
-                (3) This sketch may be used with different sensor values and the drawing should show appropriate alarms and/or warnings.
+                (1) The sketch is used within a web-component and that component will be injecting the real\s
+                values for the sensors. The web component knows about data structure used in the sketch (p.data)\s
+                and will be setting the appropriate values at run-time.
+                (2) The sketch output should be a verbatim copy of the template with necessary code inserted\s
+                at the commented locations. Do not change the code that is already there.
+                (3) The whole drawing part should fit the canvas size because the web-component may be setting\s
+                the size of the canvas at run-time.
                 (4) On/off type sensors may indicate on/off states of certain devices or moving objects.
-                (5) The drawing should be able to handle different aspect ratios of the canvas.
                 // --- TEMPLATE STARTS ---
-                // Provided data that contains details of all sensors and units
-               """;
+                // p.data that contains details of all sensors and units with initial data values
+                """;
             b = """
-                // You insert any helper functions here
+                // Insert any helper functions here
                 p.setup = () => {
                     const container = p.canvas?.parentElement || p;
                     const w = container?.offsetWidth || 400;
                     const h = container?.offsetHeight || 400;
                     p.createCanvas(w > 0 ? w : 400, h > 0 ? h : 400);
+                    // Insert additional setup code if any here
                 };
                 p.draw = () => {
-                    // Insert the code for the drawing part based on the data provided
+                    // Insert the code for the drawing part based on the values in the p.data
                 };
                 // --- TEMPLATE ENDS ---
-               """;
+                """;
             p.setText(a + dataMap + b);
         }
 

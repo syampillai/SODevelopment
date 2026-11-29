@@ -9,6 +9,7 @@ import com.storedobject.core.converter.DaysValueConverter;
 import com.storedobject.core.converter.MinutesValueConverter;
 import com.storedobject.core.converter.ValueConverter;
 import com.storedobject.ui.*;
+import com.storedobject.ui.inventory.StoreField;
 import com.storedobject.ui.inventory.UOMField;
 import com.storedobject.vaadin.*;
 import com.vaadin.flow.component.HasValue;
@@ -631,6 +632,8 @@ public class SOFieldCreator<T> implements ObjectFieldCreator<T> {
                 return new ObjectField<>(label, fileField);
             } else if(realObjectType == SystemUser.class) {
                 return new UserField(label);
+            } else if(InventoryStore.class.isAssignableFrom(realObjectType)) {
+                return new StoreField(label);
             } else if(realObjectType == Contact.class) {
                 ContactField cf = new ContactField(label);
                 cf.setAllowedTypes(md.getStyle());

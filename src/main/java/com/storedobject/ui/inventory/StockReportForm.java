@@ -12,7 +12,7 @@ import java.util.List;
 
 public abstract class StockReportForm extends DataForm {
 
-    ObjectField<InventoryStore> storeField;
+    StoreField storeField;
     final ELabel locInfo = new ELabel();
     final List<InventoryLocation> locations = new ArrayList<>();
     BooleanField zerosField, localCurrencyField;
@@ -25,7 +25,7 @@ public abstract class StockReportForm extends DataForm {
 
     @Override
     protected void buildFields() {
-        storeField = new ObjectField<>(InventoryStore.class, true);
+        storeField = new StoreField();
         storeField.setPlaceholder("All Stores");
         addField(new CompoundField("Store/Locations", storeField,
                 new Button("Custom Selection", VaadinIcon.STOCK, e -> customLocations()),

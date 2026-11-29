@@ -297,6 +297,7 @@ public class ApplicationFrame extends com.storedobject.vaadin.ApplicationFrame i
             SystemEntity se = entities.getValue();
             close();
             Application a = Application.get();
+            a.closeAllViews(false);
             a.getTransactionManager().setEntity(se);
             a.checkDayEnd();
             a.setDate(a.getServer().getDate());

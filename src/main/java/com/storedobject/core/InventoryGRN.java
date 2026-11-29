@@ -513,6 +513,10 @@ public final class InventoryGRN extends StoredObject implements OfEntity, HasChi
         internal = false;
     }
 
+    private static SystemEntity se(Transaction t) {
+        return t.getManager().getEntity();
+    }
+
     public void process(Transaction transaction) throws Exception {
         if(status != 0) {
             throw new Invalid_State("Already processed");
@@ -528,10 +532,10 @@ public final class InventoryGRN extends StoredObject implements OfEntity, HasChi
         InventoryLocation supplierLocation = switch(type) {
             case 0 -> InventoryVirtualLocation.getForSupplier(supplierId);
             case 1 -> InventoryVirtualLocation.getForExternalOwner(supplierId);
-            case 2 -> InventoryVirtualLocation.getForLoanFrom(supplierId);
-            case 3 -> InventoryVirtualLocation.getForRepairOrganization(supplierId); // Repair return
-            case 4 -> InventoryVirtualLocation.getForConsumer(supplierId); // Sales return
-            case 5 -> InventoryVirtualLocation.getForLoanTo(supplierId); // Loan return
+            case 2 -> InventoryVirtualLocation.getForLoanFrom(se(transaction), supplierId);
+            case 3 -> InventoryVirtualLocation.getForRepairOrganization(se(transaction), supplierId); // Repair return
+            case 4 -> InventoryVirtualLocation.getForCustomer(supplierId); // Sales return
+            case 5 -> InventoryVirtualLocation.getForLoanTo(se(transaction), supplierId); // Loan return
             default -> null;
         };
         Entity supplier = type != 0 ? getSupplier() : null;

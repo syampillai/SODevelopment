@@ -7,6 +7,11 @@ import java.util.function.Predicate;
 public class Knowledge extends com.storedobject.ui.ai.Knowledge {
 
     public Knowledge() {
+        this(null);
+    }
+
+    public Knowledge(String topicString) {
+        super(topicString);
         addDataClass(Account.class, "Chart", "Balance", "LocalCurrencyBalance");
         addDataClass(AccountChart.class);
     }
@@ -29,7 +34,7 @@ public class Knowledge extends com.storedobject.ui.ai.Knowledge {
     }
 
     @Override
-    public String getTopic() {
+    public String getTopicCaption() {
         return "Accounts";
     }
 

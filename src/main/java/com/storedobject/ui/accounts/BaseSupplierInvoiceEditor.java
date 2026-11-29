@@ -7,6 +7,7 @@ import com.storedobject.core.*;
 import com.storedobject.ui.ObjectComboField;
 import com.storedobject.ui.ObjectField;
 import com.storedobject.ui.inventory.GRN;
+import com.storedobject.ui.inventory.StoreField;
 import com.storedobject.vaadin.Button;
 import com.storedobject.vaadin.DataForm;
 
@@ -99,22 +100,14 @@ public class BaseSupplierInvoiceEditor<I extends SupplierInvoice> extends Abstra
 
     private class CreateNew extends DataForm {
 
-        private final ObjectField<InventoryStore> storeField;
+        private final StoreField storeField = new StoreField("Store");
         private final ObjectField<Entity> supplierField;
         private final ObjectComboField<InventoryGRN> grnField;
 
         public CreateNew() {
             super("New Supplier Invoice - Select GRN");
-            List<InventoryStore> stores = StoredObject.list(InventoryStore.class,
-                    "SystemEntity=" + getTransactionManager().getEntity().getId(), true).toList();
-            storeField = new ObjectField<>("Store", InventoryStore.class, stores, true);
             addField(storeField);
-            if(!stores.isEmpty()) {
-                storeField.setValue(stores.getFirst());
-                if(stores.size() == 1) {
-                    setFieldReadOnly(storeField);
-                }
-            }
+            setFieldReadOnly(storeField.getStoreCount() == 1, storeField);
             setRequired(storeField);
             List<Entity> suppliers = GRN.suppliers(getGRNType());
             if(suppliers.isEmpty()) {

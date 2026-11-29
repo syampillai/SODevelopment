@@ -2,6 +2,7 @@ package com.storedobject.ui.inventory;
 
 import com.storedobject.common.SORuntimeException;
 import com.storedobject.core.*;
+import com.storedobject.ui.Application;
 import com.storedobject.ui.ObjectComboField;
 
 import java.util.ArrayList;
@@ -134,7 +135,7 @@ public class LocationField extends ObjectComboField<InventoryLocation> {
     }
 
     private static List<InventoryLocation> locations(int... types) {
-        ArrayList<InventoryLocation> locations = new ArrayList<>();
+        List<InventoryLocation> locations = new ArrayList<>();
         StringBuilder sTypes = new StringBuilder("Type IN (");
         boolean includeZero = false, includeCustodians = false;
         if(types == null || types.length == 0) {
@@ -161,11 +162,14 @@ public class LocationField extends ObjectComboField<InventoryLocation> {
                 }
             }
         }
+        Id seId = Application.get().getTransactionManager().getEntity().getId();
         if(includeZero) {
-            StoredObject.list(InventoryStoreBin.class).filter(InventoryLocation::isActive).forEach(locations::add);
+            StoredObject.list(InventoryStoreBin.class, "Store.SystemEntity=" + seId)
+                    .filter(InventoryLocation::isActive).forEach(locations::add);
         }
         if(includeCustodians) {
-            StoredObject.list(InventoryCustodyLocation.class).filter(InventoryCustodyLocation::isActive)
+            StoredObject.list(InventoryCustodyLocation.class, "SystemEntity=" + seId)
+                    .filter(InventoryCustodyLocation::isActive)
                     .forEach(locations::add);
         }
         if(sTypes == null) {
@@ -173,6 +177,12 @@ public class LocationField extends ObjectComboField<InventoryLocation> {
         }
         sTypes.append(')');
         StoredObject.list(InventoryVirtualLocation.class, sTypes + " AND Status=0")
+                .filter(loc -> {
+                    if(InventoryVirtualLocation.requireSystemEntity(loc.getType())) {
+                        return loc.getSystemEntityId().equals(seId);
+                    }
+                    return true;
+                })
                 .filter(InventoryVirtualLocation::isActive).forEach(locations::add);
         return locations;
     }

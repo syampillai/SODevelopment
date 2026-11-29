@@ -1,6 +1,5 @@
 package com.storedobject.core;
 
-import com.storedobject.common.SORuntimeException;
 import com.storedobject.core.annotation.Column;
 import com.storedobject.core.annotation.SetNotAllowed;
 
@@ -18,11 +17,9 @@ public final class InventoryVirtualLocation extends InventoryLocation implements
 
     static final Map<Id, InventoryVirtualLocation> cache = new HashMap<>();
     private static final EntityRole DUMMY = new EntityRole() { };
-    private static final String[] statusValues =
-            new String[] {
-                    "Active", "Inactive",
-            };
+    private static final String[] statusValues = new String[] { "Active", "Inactive" };
     private static InventoryVirtualLocation recycle;
+    private Id systemEntityId = Id.ZERO;
     private int type = 1;
     private Id entityId;
     private String code = "";
@@ -33,29 +30,56 @@ public final class InventoryVirtualLocation extends InventoryLocation implements
     }
 
     public static void columns(Columns columns) {
-        columns.add("Entity", "Id");
+        columns.add("SystemEntity", "id");
+        columns.add("Entity", "id");
         columns.add("Type", "int");
         columns.add("Code", "text");
         columns.add("Status", "int");
     }
 
     public static void indices(Indices indices) {
-        indices.add("Entity, Type, lower(Name)", true);
-        indices.add("Entity, Type, Code", "Code<>''", true);
+        indices.add("Type, Entity, SystemEntity, lower(Name)", true);
+        indices.add("Type, Entity, SystemEntity, Code", "Code<>''", true);
     }
 
     public static String[] browseColumns() {
-        return new String[] { "Name", "Type", "Entity", "Status" };
+        return new String[] { "SystemEntity", "Name", "Type", "Entity", "Status" };
     }
 
     public static String[] protectedColumns() {
-        return new String[] { "Code", "Status" };
+        return new String[] { "SystemEntity", "Code", "Status" };
     }
 
     public static String[] links() {
         return new String[] {
                 "Work Centers|com.storedobject.core.InventoryVirtualLocation|||0",
         };
+    }
+
+    public void setSystemEntity(Id systemEntityId) {
+        if(!loading()) {
+            throw new Set_Not_Allowed("System Entity");
+        }
+        this.systemEntityId = systemEntityId;
+    }
+
+    public void setSystemEntity(BigDecimal idValue) {
+        setSystemEntity(new Id(idValue));
+    }
+
+    public void setSystemEntity(SystemEntity systemEntity) {
+        setSystemEntity(systemEntity == null ? null : systemEntity.getId());
+    }
+
+    @Override
+    @SetNotAllowed
+    @Column(order = 100, caption = "Of", required = false)
+    public Id getSystemEntityId() {
+        return systemEntityId;
+    }
+
+    public SystemEntity getSystemEntity() {
+        return get(SystemEntity.class, systemEntityId);
     }
 
     public void setEntity(Id entityId) {
@@ -131,51 +155,63 @@ public final class InventoryVirtualLocation extends InventoryLocation implements
 
     @Override
     public void validateData(TransactionManager tm) throws Exception {
-        code = toCode(code);
+        switch(type) {
+            // 0 - Store
+            // 4 - Production unit
+            // 14 - Assembly
+            // 18 - Custody
+            // 19 - Packaged
+            // 20 - Fixed asset
+            case 0, 4, 14, 18, 19, 20 -> throw new Invalid_State("Type not allowed: " + getTypeValue());
+        }
+        SystemEntity se;
+        if(!Id.isNull(systemEntityId) && !tm.getEntity().getId().equals(systemEntityId)) {
+            se = getSystemEntity();
+            throw new Invalid_State("Can't edit, this entry is owned by " + se.toDisplay());
+        }
+        systemEntityId = requireSystemEntity(type) ? tm.getEntity().getId() : Id.ZERO;
+        switch (type) {
+            case 1, 2, 12, 15, 16, 17 -> systemEntityId = Id.ZERO;
+            default -> systemEntityId = tm.getEntity().getId();
+        }
+        se = tm.getEntity();
         switch(type) {
             case 1, 2 -> {
-                if(isSO()) {
+                if(isSO(se)) {
                     setName("Cash " + (type == 1 ? "Supplier" : "Customer"));
                 }
             }
         }
-        checkForDuplicate("Entity", "Type", "Name");
+        checkForDuplicate("SystemEntity", "Entity", "Type", "Name");
+        code = toCode(code);
         if(!code.isEmpty()) {
-            checkForDuplicate("Entity", "Type", "Code");
+            checkForDuplicate("SystemEntity", "Entity", "Type", "Code");
         }
-        switch(type) {
-            // Store
-            // Production unit
-            // Assembly
-            // Fixed asset
-            case 0, 4, 14, 20 ->
-                    throw new Invalid_State("Type not allowed: " + getTypeValue());
-        }
-        if(type == 15) { // Recycle - Could be any System Entity
+        if(type == 15) { // Recycle - Entity could be any System Entity
             if(Id.isNull(entityId)) {
-                entityId = tm.getEntity().getEntityId();
+                entityId = se.getEntityId();
             }
         }
         entityId = tm.checkType(this, entityId, Entity.class, false);
         switch (type) {
+            // Supplier (Cash could be allowed)
+            // Consumer (Cash could be allowed)
             // Recycle
-            case 15 -> {
+            case 1, 2, 15 -> {
             }
-            // Supplier
-            // Consumer
             // Repair org.
             // Rented out
             // Rented from
             // External owner
             // External consumption
-            case 1, 2, 3, 8, 9, 17, 21 -> {
-                if (isSO()) {
+            case 3, 8, 9, 17, 21 -> {
+                if (isSO(se)) {
                     throw new Invalid_State("For location type '" + getTypeValue() + "', entity '" +
                             getEntity() + "' is not allowed");
                 }
             }
             default -> { // Internal to org.
-                if (!isSO()) {
+                if (!isSO(se)) {
                     throw new Invalid_State("For location type '" + getTypeValue() + "', external entity '" +
                             getEntity() + "' is not allowed");
                 }
@@ -194,13 +230,15 @@ public final class InventoryVirtualLocation extends InventoryLocation implements
                 // Service/subscription
                 // External owner
                 case 1, 2, 3, 6, 7, 8, 9, 12, 13, 17 -> {
-                    if(exists(InventoryVirtualLocation.class, "Entity=" + entityId + " AND Type=" + type)) {
+                    if(exists(InventoryVirtualLocation.class, "SystemEntity=" + se.getEntityId()
+                            + " AND Entity=" + entityId + " AND Type=" + type)) {
                         throw new Invalid_State("Duplicate entry");
                     }
                 }
                 // Thrash
                 case 15 -> {
-                    if(getRecycleLocation() != null) {
+                    InventoryVirtualLocation recycle = getRecycleLocation();
+                    if(recycle != null && !recycle.getId().equals(this.getId())) {
                         throw new Invalid_State("Duplicate thrash location");
                     }
                 }
@@ -209,8 +247,15 @@ public final class InventoryVirtualLocation extends InventoryLocation implements
         super.validateData(tm);
     }
 
-    private boolean isSO() {
-        return list(SystemEntity.class, "Entity=" + entityId).findFirst() != null;
+    public static boolean requireSystemEntity(int type) {
+        return switch (type) {
+            case 1, 2, 12, 15, 16, 17 -> false;
+            default -> true;
+        };
+    }
+
+    private boolean isSO(SystemEntity se) {
+        return se != null && se.getEntityId().equals(entityId);
     }
 
     @Override
@@ -239,48 +284,53 @@ public final class InventoryVirtualLocation extends InventoryLocation implements
         return toString();
     }
 
-    private static InventoryVirtualLocation getFor(Id entityId, int type) {
-        return get(InventoryVirtualLocation.class, "Entity=" + entityId + " AND Type=" + type);
+    private static InventoryVirtualLocation getFor(Id systemEntityId, Id entityId, int type) {
+        return get(InventoryVirtualLocation.class, "SystemEntity=" + systemEntityId + " AND Entity="
+                + entityId + " AND Type=" + type);
+    }
+
+    private static InventoryVirtualLocation getFor0(Id entityId, int type) {
+        return getFor(Id.ZERO, entityId, type);
     }
 
     public static InventoryVirtualLocation getForExternalOwner(Id ownerId) {
-        return getFor(ownerId, 17);
+        return getFor0(ownerId, 17);
     }
 
-    public static InventoryVirtualLocation getForLoanFrom(Id lenderId) {
-        return getFor(lenderId, 9);
+    public static InventoryVirtualLocation getForLoanFrom(SystemEntity systemEntity, Id lenderId) {
+        return getFor(systemEntity.getId(), lenderId, 9);
     }
 
-    public static InventoryVirtualLocation getForLoanTo(Id loaneeId) {
-        return getFor(loaneeId, 8);
+    public static InventoryVirtualLocation getForLoanTo(SystemEntity systemEntity, Id loaneeId) {
+        return getFor(systemEntity.getId(), loaneeId, 8);
     }
 
     public static InventoryVirtualLocation getForSupplier(Id supplierId) {
-        return getFor(supplierId, 1);
+        return getFor0(supplierId, 1);
     }
 
-    public static InventoryVirtualLocation getForRepairOrganization(Id supplierId) {
-        return getFor(supplierId, 3);
+    public static InventoryVirtualLocation getForRepairOrganization(SystemEntity systemEntity, Id supplierId) {
+        return getFor(systemEntity.getId(), supplierId, 3);
     }
 
-    public static InventoryVirtualLocation getForConsumer(Id consumerId) {
-        return getFor(consumerId, 2);
+    public static InventoryVirtualLocation getForCustomer(Id customerId) {
+        return getFor0(customerId, 2);
     }
 
     public static InventoryVirtualLocation getScrapLocation(SystemEntity systemEntity) {
-        return getFor(systemEntity.getEntityId(), 6);
+        return getFor(systemEntity.getId(), systemEntity.getEntityId(), 6);
     }
 
     public static InventoryVirtualLocation getShortageLocation(SystemEntity systemEntity) {
-        return getFor(systemEntity.getEntityId(), 7);
+        return getFor(systemEntity.getId(), systemEntity.getEntityId(), 7);
     }
 
     public static InventoryVirtualLocation getConsumptionLocation(SystemEntity systemEntity) {
-        return getFor(systemEntity.getEntityId(), 16);
+        return getFor0(systemEntity.getEntityId(), 16);
     }
 
-    public static InventoryVirtualLocation getConsumptionLocation(Entity entity) {
-        return getFor(entity.getId(), 21);
+    public static InventoryVirtualLocation getConsumptionLocation(SystemEntity systemEntity, Entity entity) {
+        return getFor(systemEntity.getId(), entity.getId(), 21);
     }
 
     public static InventoryVirtualLocation getRecycleLocation() {
@@ -290,17 +340,17 @@ public final class InventoryVirtualLocation extends InventoryLocation implements
         return recycle;
     }
 
-    static InventoryVirtualLocation createRecycleLocation() {
-        if(recycle == null) {
-            recycle = get(InventoryVirtualLocation.class, "Type=15");
-        }
+    public static InventoryVirtualLocation getRecycleLocation(TransactionManager tm) throws Exception {
+        InventoryVirtualLocation recycle = getRecycleLocation();
         if(recycle != null) {
-            throw new SORuntimeException("State error - Thrash");
+            return recycle;
         }
-        InventoryVirtualLocation loc = new InventoryVirtualLocation();
-        loc.type = 15; // Recycle
-        loc.setName("Thrash");
-        return loc;
+        recycle = new InventoryVirtualLocation();
+        recycle.type = 15;
+        recycle.setName("Thrash");
+        final InventoryVirtualLocation r = recycle;
+        tm.transact(r::save);
+        return r;
     }
 
     @Override

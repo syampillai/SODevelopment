@@ -22,10 +22,19 @@ public class Knowledge extends com.storedobject.ui.ai.Knowledge {
     private boolean sendingAll;
 
     public Knowledge() {
-        this(null);
+        this((String)null);
+    }
+
+    public Knowledge(String topicString) {
+        this(topicString, null);
     }
 
     public Knowledge(Block block) {
+        this(null, block);
+    }
+
+    public Knowledge(String topicString, Block block) {
+        super(topicString);
         select.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SUCCESS);
         addDataClass(Site.class, "name");
         addDataClass(Block.class, "Name", "Code");
@@ -69,7 +78,7 @@ public class Knowledge extends com.storedobject.ui.ai.Knowledge {
     }
 
     @Override
-    public String getTopic() {
+    public String getTopicCaption() {
         Block block = getBlock();
         return block == null ? "Please select by clicking the \"Select\" button!" : block.getName();
     }

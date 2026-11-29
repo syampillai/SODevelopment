@@ -226,6 +226,11 @@ public final class InventoryFitmentPosition extends InventoryLocation implements
     }
 
     @Override
+    public Id getSystemEntityId() {
+        return getItem().getLocation().getSystemEntityId();
+    }
+
+    @Override
     boolean checkStorage(InventoryItemType partNumber) {
         return canFit(partNumber);
     }

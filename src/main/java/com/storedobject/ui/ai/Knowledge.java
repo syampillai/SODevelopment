@@ -42,12 +42,14 @@ public class Knowledge extends com.storedobject.ai.Knowledge implements Executab
     }
 
     /**
-     * Constructor with a topic.
+     * Constructor with a topic string.
      *
-     * @param topic Topic (It could be a topic name or topic name followed by | and then class details).
+     * @param topicString Topic (It could be a topic name or topic name followed by | and then class details). Topic
+     *                    string may be stored as a Global Property or Text Content and can be specified with the
+     *                    respective prefix "GP=" or "TC=".
      */
-    public Knowledge(String topic) {
-        this(Application.get(), topic);
+    public Knowledge(String topicString) {
+        this(Application.get(), topicString);
     }
 
     private Knowledge(Application application, String topic) {
@@ -190,11 +192,11 @@ public class Knowledge extends com.storedobject.ai.Knowledge implements Executab
     }
 
     /**
-     * Get the topic.
+     * Get the caption for the topic.
      *
-     * @return Topic.
+     * @return caption.
      */
-    public String getTopic() {
+    public String getTopicCaption() {
         return topic;
     }
 
@@ -205,7 +207,7 @@ public class Knowledge extends com.storedobject.ai.Knowledge implements Executab
     public void execute() {
         application.access(() -> {
             if (chatView != null) chatView.close();
-            chatView = new ChatView(this, getTopic(), getExtraComponents());
+            chatView = new ChatView(this, getTopicCaption(), getExtraComponents());
             chatView.execute();
             chatView.setStartingPrompt(getStartingPrompt());
             application.closeMenu();

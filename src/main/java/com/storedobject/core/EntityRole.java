@@ -70,6 +70,7 @@ public abstract class EntityRole extends StoredObject implements OfEntity, HasCo
         return organization;
     }
 
+    @Override
     public void setSystemEntity(Id systemEntityId) {
         if(!loading()) {
             throw new Set_Not_Allowed("System Entity");
@@ -85,6 +86,7 @@ public abstract class EntityRole extends StoredObject implements OfEntity, HasCo
         setSystemEntity(systemEntity == null ? null : systemEntity.getId());
     }
 
+    @Override
     @SetNotAllowed
     @Column(order = 100, caption = "Of")
     public Id getSystemEntityId() {

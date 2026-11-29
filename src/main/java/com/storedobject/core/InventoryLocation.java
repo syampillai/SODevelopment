@@ -6,7 +6,7 @@ import com.storedobject.core.annotation.Column;
  * <p>Represents a location where an item can be located or sourced. A location could be an {@link InventoryBin} (if
  * it is stocked in a store), a "supplier", a "repair organization" (if it is sent for repair there),
  * a {@link InventoryFitmentPosition} (if it is fitted on an assembly) etc.</p>
- * <p>Only regular inventory bin ({@link InventoryBin}) can be extended further. All other type of bins have fixed
+ * <p>Only regular inventory bin ({@link InventoryBin}) can be extended further. All other types of bins have fixed
  * platform-level implementation.</p>
  *
  * @author Syam
@@ -17,12 +17,12 @@ public abstract class InventoryLocation extends StoredObject {
             "Store", // 0
             "Supplier", // 1
             "Consumer/Customer", // 2
-            "Repair/Maintenance Organization", // 3 (Outside the organization, stock owner is still us)
+            "Repair/Maintenance Organization", // 3 (Outside the organization, the stock owner is still us)
             "Production Unit", // 4
             "Maintenance Unit", // 5 (Inside the organization)
             "Scrap", // 6
             "Inventory Shortage", // 7
-            "Rented/Loaned out to", // 8 (Stock owner is the original owner)
+            "Rented/Loaned out to", // 8 (The stock-owner is the original owner)
             "Rented/Leased from", // 9 (Entity owns the stock)
             "Service Unit", // 10 (Providing services to customers)
             "Repair Unit", // 11 (Inside the organization)
@@ -31,9 +31,11 @@ public abstract class InventoryLocation extends StoredObject {
             "Assembly", // 14 (Assembly - {@link InventoryFitmentPosition})
             "Thrashed", // 15 Thrash
             "Consumption", // 16 (Consume the item internally or for providing external services)
-            "External Owner", // 17 External owner (Can receive stock from these locations but the ownership is still theirs)
+            "External Owner", // 17 External-owners (Can receive stock from these locations, but the ownership is still theirs)
             "Custody", // 18 In the custody of someone (mostly tools)
             "Package", // 19 In a package
+            "Fixed Asset", // 20 Fixed assets
+            "External Consumption" // 21 Consumption by external entities
     };
     private static final String[] returnPolicyValues = new String[] {
             "Not allowed/applicable", "Allowed", "Tracked"
@@ -55,7 +57,7 @@ public abstract class InventoryLocation extends StoredObject {
     }
 
     public static String[] displayColumns() {
-        return new String[] { "Name" };
+        return new String[] { "Name", "Type" };
     }
 
     public void setName(String name) {
@@ -89,6 +91,9 @@ public abstract class InventoryLocation extends StoredObject {
     @Override
     public void validate() throws Exception {
         super.validate();
+        if(getType() == 20 && !(this instanceof FixedAssetLocation)) {
+            throw new Invalid_State("Not a fixed asset location");
+        }
         setReturnPolicy(getReturnPolicyInt(getReturnPolicy()) % returnPolicyValues.length);
     }
 
@@ -104,7 +109,7 @@ public abstract class InventoryLocation extends StoredObject {
             // Repair unit
             // Service unit
             // Thrash
-            // Consumed
+            // Packaged
             case 0, 6, 7, 12, 13, 14, 5, 11, 10, 15, 16, 19 -> 0;
             // Supplier
             // Consumer
@@ -112,8 +117,8 @@ public abstract class InventoryLocation extends StoredObject {
             // Repair org.
             // Rented out to
             // Rented from
-            // External owner
-            case 3, 8, 9, 17 -> 2;
+            // The external owner
+            case 3, 8, 9, 17, 18 -> 2;
             // Tracked
             default -> defaultValue;
         };
@@ -126,7 +131,7 @@ public abstract class InventoryLocation extends StoredObject {
      * @return True or false.
      */
     public final boolean canBin(InventoryItem item) {
-        return item.canStore(this) && canBin(item.getPartNumber());
+        return isActive() && item.canStore(this) && canBin(item.getPartNumber());
     }
 
     /**
@@ -136,9 +141,16 @@ public abstract class InventoryLocation extends StoredObject {
      * @return True or false.
      */
     public final boolean canBin(InventoryItemType partNumber) {
+        if(getType() == 12) return true; // Initial inventory can have any item type
+        if(!isActive()) {
+            return false;
+        }
+        if(getType() == 20) { // Fixed asset
+            return partNumber.isSerialized(); // Fixed asset locations should be serialized only
+        }
         if(!partNumber.isSerialized()) {
             switch(getType()) {
-                case 3, 8, 17, 18 -> {
+                case 17, 18 -> {
                     return false; // Third-party location or personal custody - only serialized are allowed
                 }
             }
@@ -159,8 +171,14 @@ public abstract class InventoryLocation extends StoredObject {
         if(itemType == null) {
             return true;
         }
-        if(itemType instanceof ServiceItemType || itemType instanceof SubscriptionItemType) {
-            return getType() != 13;
+        if(itemType instanceof AbstractServiceItemType) {
+            switch(getType()) {
+                case 1, 2, 12, 13 -> { // Supplier, Customer, Initial inventory, Service/Subscription type location
+                }
+                default -> {
+                    return false;
+                }
+            }
         }
         Id ci = itemType.getCategoryId();
         Id catId = getCategoryId();
@@ -182,12 +200,22 @@ public abstract class InventoryLocation extends StoredObject {
         return name;
     }
 
+    /**
+     * The Id of the entity if this location is associated with an entity.
+     * @return Entity Id or {@link Id#ZERO} if not associated with an entity.
+     */
     public abstract Id getEntityId();
+
+    /**
+     * The Id of the system entity that this location belong to.
+     * @return Id of the system entity that this location belongs to.
+     */
+    public abstract Id getSystemEntityId();
 
     /**
      * Get the type of this location. Location type values are as follows:
      * <p>0: Inventory store bins {@link InventoryBin}</p>
-     * <p>1: Supplier locations (purchase of items are coming from supplier locations)</p>
+     * <p>1: Supplier locations (purchased items are coming from supplier locations)</p>
      * <p>2: Consumer/customer locations (items sold to a customer go here)</p>
      * <p>3: Repair/Maintenance organization (items sent for repair or maintenance work will be located here)</p>
      * <p>4: Production unit</p>
@@ -206,6 +234,8 @@ public abstract class InventoryLocation extends StoredObject {
      * <p>17: External owner (Can receive stock from these locations but the ownership is still theirs)</p>
      * <p>18: Custody (In the custody of someone. Mostly used for tools)</p>
      * <p>19: Packaged (Packaged in a package for sending it out)</p>
+     * <p>20: Fixed asset</p>
+     * <p>21: Consumption by external entities</p>
      *
      * @return Location type.
      */
@@ -255,7 +285,8 @@ public abstract class InventoryLocation extends StoredObject {
             // 9 - Rented/Leased from
             // 10 - Service Unit
             // 11 - Repair Unit
-            case 0, 3, 4, 5, 9, 10, 11 -> true;
+            // 20 - Fixed asset
+            case 0, 3, 4, 5, 9, 10, 11, 20 -> true;
             default -> false;
         };
     }
@@ -266,7 +297,7 @@ public abstract class InventoryLocation extends StoredObject {
             // 5 - Maintenance unit
             // 10 - Service unit
             // 11 - Repair unit
-            case 0, 5, 10, 11 -> true;
+            case 0, 5, 10, 11, 20 -> true;
             default -> false;
         };
     }
@@ -276,7 +307,8 @@ public abstract class InventoryLocation extends StoredObject {
             // 1 - Supplier
             // 9 - Rented from
             // 12 - Initial inventory
-            case 1, 9, 12 -> true;
+            // 17 - External owner
+            case 1, 9, 12, 17 -> true;
             default -> false;
         };
     }
@@ -287,7 +319,8 @@ public abstract class InventoryLocation extends StoredObject {
             // 6 - Scrap
             // 7 - Shortage
             // 15 - Thrash
-            case 2, 6, 7, 15 -> true;
+            // 21 - Consumption by external entities
+            case 2, 6, 7, 15, 21 -> true;
             default -> false;
         };
     }
@@ -306,6 +339,10 @@ public abstract class InventoryLocation extends StoredObject {
                     "To " + toDisplay();
             case 17 ->  // External location
                     "From" + en();
+            case 20 -> // Fixed asset
+                    "Fixed asset";
+            case 21 -> // External consumption
+                    "Consumed by" + en();
             default -> "Issued to " + name;
         };
     }
@@ -330,6 +367,10 @@ public abstract class InventoryLocation extends StoredObject {
                     "Consumed by" + en();
             case 17 -> // External owner
                     "Returned to" + en();
+            case 20 -> // Fixed asset
+                    "Fixed asset";
+            case  21 -> // External consumption
+                    "Consumed by" + en();
             default -> "Received from " + name;
         };
     }
@@ -338,7 +379,7 @@ public abstract class InventoryLocation extends StoredObject {
         return " " + get(Entity.class, getEntityId()).toDisplay();
     }
 
-    public boolean canResurrect() {
+    public final boolean canResurrect() {
         return switch(getType()) {
             // 1 - Supplier
             // 2 - Consumer
@@ -346,7 +387,8 @@ public abstract class InventoryLocation extends StoredObject {
             // 9 - Rented/Leased from
             // 15 - Thrashed
             // 17 - External owner
-            case 1, 2, 7, 9, 15, 17 -> true;
+            // 21 - Consumption by external entities
+            case 1, 2, 7, 9, 15, 17, 21 -> true;
             default -> false;
         };
     }

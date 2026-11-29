@@ -1722,7 +1722,8 @@ public class InventoryItem extends StoredObject implements HasInventoryItem {
             throw new SOException("No GRN found");
         }
         ro.setTransaction(transaction);
-        InventoryVirtualLocation from = InventoryVirtualLocation.getForRepairOrganization(grn.getSupplierId());
+        SystemEntity se = transaction.getManager().getEntity();
+        InventoryVirtualLocation from = InventoryVirtualLocation.getForRepairOrganization(se, grn.getSupplierId());
         if(from == null) {
             from = new InventoryVirtualLocation();
             from.setType(3);
