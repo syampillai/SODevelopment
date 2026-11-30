@@ -4,6 +4,7 @@ import com.storedobject.common.MathUtility;
 import com.storedobject.core.Id;
 import com.storedobject.core.StringUtility;
 import com.storedobject.iot.*;
+import com.storedobject.ui.Application;
 import com.storedobject.vaadin.DataForm;
 import com.storedobject.vaadin.TextArea;
 
@@ -111,6 +112,11 @@ public class PromptForP5DashboardGenerator extends BlockSelector {
     private void paint(Block block) {
         dataMap.clear();
         dataMap.put("title", block.getName());
+        Map<String, Object> m = new HashMap<>();
+        dataMap.put("size", m);
+        Application a = Application.get();
+        m.put("width", a .getContentWidth() - 10);
+        m.put("height", a .getContentHeight() - 10);
     }
 
     private void paint(Unit unit) {
@@ -200,11 +206,8 @@ public class PromptForP5DashboardGenerator extends BlockSelector {
             b = """
                 // Insert any helper functions here
                 p.setup = () => {
-                    const container = p.canvas?.parentElement || p;
-                    const w = container?.offsetWidth || 400;
-                    const h = container?.offsetHeight || 400;
-                    p.createCanvas(w > 0 ? w : 400, h > 0 ? h : 400);
-                    // Insert additional setup code if any here
+                  p.createCanvas(p.data.get("size").get("width"),p.data.get("size").get("height"));
+                  // Insert additional setup code if any here
                 };
                 p.draw = () => {
                     // Insert the code for the drawing part based on the values in the p.data

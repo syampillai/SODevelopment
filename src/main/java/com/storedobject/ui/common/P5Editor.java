@@ -2,10 +2,7 @@ package com.storedobject.ui.common;
 
 import com.storedobject.core.P5;
 import com.storedobject.ui.P5Canvas;
-import com.storedobject.vaadin.Button;
-import com.storedobject.vaadin.CenteredLayout;
-import com.storedobject.vaadin.TextArea;
-import com.storedobject.vaadin.View;
+import com.storedobject.vaadin.*;
 import com.vaadin.flow.component.HasValue;
 
 public class P5Editor extends AbstractTextContentEditor<P5> {
@@ -43,7 +40,7 @@ public class P5Editor extends AbstractTextContentEditor<P5> {
             if(caption == null || caption.isBlank()) {
                 caption = "P5 Test";
             }
-            View.createCloseableView(new CenteredLayout(p5Canvas), caption).execute();
+            new V(p5Canvas, caption).execute();
         }
     }
 
@@ -76,5 +73,18 @@ public class P5Editor extends AbstractTextContentEditor<P5> {
             return "Processing Language Source";
         }
         return super.getLabel(fieldName);
+    }
+
+    private static class V extends View implements CloseableView {
+
+        V(P5Canvas p5Canvas, String caption) {
+            super(p5Canvas, caption);
+        }
+
+        @Override
+        public void decorateComponent() {
+            super.decorateComponent();
+            getComponent().getElement().getStyle().set("padding", "0px");
+        }
     }
 }
