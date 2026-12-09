@@ -180,6 +180,12 @@
             <artifactId>opennlp-tools</artifactId>
             <version>3.0.0</version>
         </dependency>
+        <!-- Typst interface for AI integration -->
+        <dependency>
+            <groupId>io.github.fatihcatalkaya</groupId>
+            <artifactId>java-typst</artifactId>
+            <version>2.2.0</version>
+        </dependency>
         <!-- AI Integration -->
         <dependency>
             <groupId>dev.langchain4j</groupId>

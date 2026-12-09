@@ -27,6 +27,7 @@ public class Knowledge implements Reporter {
     Date date;
     DatePeriod datePeriod;
     private boolean logging = false;
+    private String topic;
 
     /**
      * Creates an instance of the Knowledge class using the specified Device.
@@ -37,7 +38,11 @@ public class Knowledge implements Reporter {
      *               is retrieved to initialize the Knowledge object
      */
     public Knowledge(Device device) {
-        this(device.getServer().getTransactionManager());
+        this(device, null);
+    }
+
+    public Knowledge(Device device, String topicDetails) {
+        this(device.getServer().getTransactionManager(), topicDetails);
     }
 
     /**
@@ -46,7 +51,36 @@ public class Knowledge implements Reporter {
      * @param tm the TransactionManager instance to be used with this Knowledge object
      */
     public Knowledge(TransactionManager tm) {
+        this(tm, null);
+    }
+
+    public Knowledge(TransactionManager tm, String topicDetails) {
         this.tm = tm;
+        setTopic(topicDetails);
+    }
+
+    /**
+     * Set the topic for the knowledge base.
+     * @param topic Topic
+     */
+    public void setTopic(String topic) {
+        this.topic = topic;
+    }
+
+    /**
+     * Get the topic for the knowledge base.
+     * @return Topic
+     */
+    public String getTopic() {
+        return topic;
+    }
+
+    /**
+     * Log an error message.
+     * @param message Error message
+     */
+    protected void error(Object message) {
+        log(message);
     }
 
     /**
@@ -111,6 +145,16 @@ public class Knowledge implements Reporter {
      */
     public boolean isChatting() {
         return chat != null && !chat.isClosed();
+    }
+
+    /**
+     * Add class details to the knowledge base. The class names could be data classes or knowledge modules.
+     *
+     * @param classDetails Class details (Format: className1|className2|... or friendlyName,className1,param1,param2|...).
+     *                     Class names could be data classes or knowledge modules.
+     *                     Class names can be ended with "/ANY" or other filter conditions.
+     */
+    public void add(String classDetails) {
     }
 
     /**
@@ -359,6 +403,33 @@ public class Knowledge implements Reporter {
     }
 
     /**
+     * Returns the cached query builder for the specified class, creating and caching one if necessary.
+     *
+     * @param <T> the type of stored object
+     * @param objectClass the stored object class to query
+     * @return the query builder for the specified class
+     */
+    protected final <T extends StoredObject> QueryBuilder<T> getQueryBuilder(Class<T> objectClass) {
+        return QueryBuilder.from(objectClass);
+    }
+
+    /**
+     * Returns the cached query builder for the specified class, creating and caching one if necessary.
+     *
+     * @param <T> the type of stored object
+     * @param objectClass the stored object class to query
+     * @param operation the operation to customize the query builder for -
+     *                  Operation code - G: Get, L: List, C: Count, 'l': Links, 'm': Master
+     * @return the query builder for the specified class
+     */
+    protected <T extends StoredObject> QueryBuilder<T> getQueryBuilder(Class<T> objectClass, char operation) {
+        QueryBuilder<T> qb = getQueryBuilder(objectClass);
+        qb.where(getSelectedDatePeriod());
+        customize(qb, operation);
+        return qb;
+    }
+
+    /**
      * Saves a collection of {@code StoredObject} instances to a specified {@code JSONMap} under
      * the given name. Each object in the collection is individually processed and saved.
      * Errors during the save process for individual objects are ignored.
@@ -457,6 +528,18 @@ public class Knowledge implements Reporter {
      * @param purpose  the purpose associated with the object
      */
     public <T extends StoredObject> void set(T object, String purpose) {
+    }
+
+    /**
+     * Customizes the given QueryBuilder instance with specific conditions or modifications
+     * for querying objects of type T, where T extends StoredObject.
+     *
+     * @param queryBuilder the QueryBuilder instance to be customized
+     * @param operation Operation code - G: Get, L: List, C: Count, 'l': Links, 'm': Master
+     * @param <T>      the type of the object extending StoredObject
+     */
+    public <T extends StoredObject> void customize(QueryBuilder<T> queryBuilder, char operation) {
+        customize(queryBuilder);
     }
 
     /**
