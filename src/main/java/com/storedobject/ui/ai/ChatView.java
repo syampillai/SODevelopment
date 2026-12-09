@@ -197,9 +197,7 @@ public class ChatView extends View implements CloseableView, Transactional {
         String s = systemMessage;
         if(s != null) {
             systemMessage = null;
-            item = new MessageListItem(s, "System");
-            item.setUserColorIndex(3);
-            messages.add(item);
+            setSystemResponse(s);
         }
         item = new MessageListItem(text, CHAT);
         item.setUserAbbreviation(CHAT);
@@ -208,6 +206,13 @@ public class ChatView extends View implements CloseableView, Transactional {
         messageList.setItems(messages);
         send.setEnabled(enable);
         input.focus();
+    }
+
+    public void setSystemResponse(String text) {
+        MessageListItem item;
+        item = new MessageListItem(text, "System");
+        item.setUserColorIndex(3);
+        messages.add(item);
     }
 
     public void setSystemMessage(String systemMessage) {

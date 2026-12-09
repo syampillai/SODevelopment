@@ -12,8 +12,8 @@ public class Knowledge extends com.storedobject.ui.ai.Knowledge {
 
     public Knowledge(String topicString) {
         super(topicString);
-        addDataClass(Account.class, "Chart", "Balance", "LocalCurrencyBalance");
-        addDataClass(AccountChart.class);
+        addDataClass(Account.class, "Chart", "FinancialBalance AS Balance");
+        addDataClass(AccountChart.class, "Name", "Type");
     }
 
     @Override
@@ -36,12 +36,5 @@ public class Knowledge extends com.storedobject.ui.ai.Knowledge {
     @Override
     public String getTopicCaption() {
         return "Accounts";
-    }
-
-    @Override
-    public JSONMap getExtraKnowledge() {
-        JSONMap m = new JSONMap();
-        m.put("representation", "Debit-normal accounts carry negative balances by design. It is not an error.");
-        return m;
     }
 }

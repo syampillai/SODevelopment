@@ -390,4 +390,17 @@ public final class AccountChart extends StoredObject implements HasParents, HasC
 		if(shortName.isEmpty()) return new Money();
 		return balance().get(shortName + "_LCOB", reporter);
 	}
+
+	public String getType() {
+		return switch (category) {
+			case 0 -> balanceType == 0 ? "Asset" : "Liability";
+			case 1 -> balanceType == 1 ? "Income" : "Expense";
+			case 2 -> "Stock";
+			default -> "Contingent";
+		};
+	}
+
+	public static AccountChart getFor(Id chartId) {
+		return get(AccountChart.class, chartId);
+	}
 }

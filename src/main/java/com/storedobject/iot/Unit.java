@@ -281,6 +281,14 @@ public abstract class Unit extends AbstractUnit {
     }
 
     /**
+     * Unit's unique name is a combination of the short name and ordinality.
+     * @return unique name for the unit.
+     */
+    public final String getUniqueName() {
+        return getShortName() + (ordinality + 1);
+    }
+
+    /**
      * Retrieves the layout style identifier for this unit's associated block.
      *
      * @return An integer representing the layout style of the associated block.

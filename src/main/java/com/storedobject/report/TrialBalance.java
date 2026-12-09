@@ -17,6 +17,7 @@ public class TrialBalance extends PDFReport implements JSONParameter {
 
     private SystemEntity entity;
     private Date date;
+    private final int categories;
 
     public TrialBalance(Device device) {
         this(device, null, null);
@@ -27,6 +28,10 @@ public class TrialBalance extends PDFReport implements JSONParameter {
     }
 
     public TrialBalance(Device device, SystemEntity entity, Date date) {
+        this(device, entity, date, 0xFF);
+    }
+
+    public TrialBalance(Device device, SystemEntity entity, Date date, int categories) {
         super(device);
         if(entity == null) {
             entity = getTransactionManager().getEntity();
@@ -34,6 +39,8 @@ public class TrialBalance extends PDFReport implements JSONParameter {
         this.entity = entity;
         this.date = date;
         setEntity(entity == null ? null : entity.getEntity());
+        if(categories <= 0) categories = 0xFF;
+        this.categories = categories;
     }
 
     @Override
@@ -54,7 +61,11 @@ public class TrialBalance extends PDFReport implements JSONParameter {
         Text title = new Text().append(16, PDFFont.BOLD);
         title.append(entity);
         title.newLine().newLine(true).append(12, PDFFont.BOLD).append("Trial Balance as on ").append(date);
-        title.newLine().newLine(true).append("(Currency: ").append(entity.getCurrency()).append(")");
+        title.newLine().newLine(true).append("(Currency: ").append(entity.getCurrency());
+        if((categories & 0xF) != 0xF) {
+            title.append(", Categories: ").append(StringUtility.bitsValue(categories, AccountChart.getCategoryValues()));
+        }
+        title.append(")");
         PDFCell cell = new PDFCell(title);
         cell.setBorder(0);
         return cell;
@@ -79,6 +90,7 @@ public class TrialBalance extends PDFReport implements JSONParameter {
         String as;
         int bracket;
         for(AccountChart ac: StoredObject.list(AccountChart.class, null, "")) {
+            if(((1 << ac.getCategory()) & categories) == 0) continue;
             count = 0;
             dChart = dChart.zero();
             cChart = cChart.zero();
@@ -153,43 +165,47 @@ public class TrialBalance extends PDFReport implements JSONParameter {
         table.addCell(createCenteredCell("* * * Total (Accounts: " + totalCount + ")"));
         table.addCell(createCell(dTotal, true));
         table.addCell(createCell(cTotal, true));
-        table.addBlankRow();
         if(!stock.isZero()) {
+            table.addBlankRow();
             table.addCell(createCenteredCell(" Total Stock"));
             table.addCell(createCell(stock.toString(false), true));
             table.addBlankCell();
+        }
+        if(!asset.isZero() || !liability.isZero()) {
             table.addBlankRow();
+            table.addCell(createCenteredCell(" Total Assets"));
+            table.addCell(createCell(asset.toString(false), true));
+            table.addBlankCell();
+            table.addCell(createCenteredCell(" Total Liabilities"));
+            table.addBlankCell();
+            table.addCell(createCell(liability.toString(false), true));
+            b = asset.subtract(liability).add(stock);
+            table.addCell(createCenteredCell(b.isNegative() ? "Loss" : "Profit"));
+            if (b.isNegative()) {
+                table.addBlankCell();
+                table.addCell(createCell(b.negate().toString(false), true));
+            } else {
+                table.addCell(createCell(b.toString(false), true));
+                table.addBlankCell();
+            }
         }
-        table.addCell(createCenteredCell(" Total Assets"));
-        table.addCell(createCell(asset.toString(false), true));
-        table.addBlankCell();
-        table.addCell(createCenteredCell(" Total Liabilities"));
-        table.addBlankCell();
-        table.addCell(createCell(liability.toString(false), true));
-        b = asset.subtract(liability).add(stock);
-        table.addCell(createCenteredCell(b.isNegative() ? "Loss" : "Profit"));
-        if(b.isNegative()) {
+        if(!income.isZero() && !expense.isZero()) {
+            table.addBlankRow();
+            table.addCell(createCenteredCell(" Total Revenue"));
             table.addBlankCell();
-            table.addCell(createCell(b.negate().toString(false), true));
-        } else {
-            table.addCell(createCell(b.toString(false), true));
+            table.addCell(createCell(income.toString(false), true));
+            table.addCell(createCenteredCell(" Total Expenditure"));
+            table.addCell(createCell(expense.toString(false), true));
             table.addBlankCell();
-        }
-        table.addBlankRow();
-        table.addCell(createCenteredCell(" Total Revenue"));
-        table.addBlankCell();
-        table.addCell(createCell(income.toString(false), true));
-        table.addCell(createCenteredCell(" Total Expenditure"));
-        table.addCell(createCell(expense.toString(false), true));
-        table.addBlankCell();
-        b = income.subtract(expense).add(stock);
-        table.addCell(createCenteredCell(b.isNegative() ? "Loss" : "Profit"));
-        if(b.isNegative()) {
-            table.addCell(createCell(b.negate().toString(false), true));
-            table.addBlankCell();
-        } else {
-            table.addBlankCell();
-            table.addCell(createCell(b.toString(false), true));
+            b = income.subtract(expense).add(stock);
+            table.addCell(createCenteredCell(b.isNegative() ? "Loss" : "Profit"));
+            if (b.isNegative()) {
+                table.addCell(createCell(b.negate().toString(false), true));
+                table.addBlankCell();
+            } else {
+                table.addBlankCell();
+                table.addCell(createCell(b.toString(false), true));
+            }
         }
         if(!contingentAsset.isZero() || !contingentLiability.isZero()) {
             table.addBlankRow();

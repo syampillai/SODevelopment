@@ -1,6 +1,9 @@
 package com.storedobject.core;
 
+import com.storedobject.common.StringList;
+
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Date;
@@ -18,7 +21,9 @@ import java.util.function.Supplier;
 public class QueryBuilder<T extends StoredObject> {
 
     private final Class<T> objectClass;
-    private String columns, whereClause, orderBy;
+    private StringList columns;
+    private Supplier<String> whereSupplier;
+    private String whereClause, orderBy;
     private int limit = 0, skip = 0;
     private boolean any = false;
     private int[] distinctColumns;
@@ -61,7 +66,7 @@ public class QueryBuilder<T extends StoredObject> {
     }
 
     /**
-     * Retrieves the current WHERE clause of a query.
+     * Retrieves the current WHERE clause of the query.
      *
      * @return the WHERE clause as a String
      */
@@ -70,32 +75,197 @@ public class QueryBuilder<T extends StoredObject> {
     }
 
     /**
-     * Constructs and returns a SQL WHERE clause based on the current object's state and parameters.
-     * If there is no date condition, the existing whereClause is returned. Otherwise, the method dynamically
-     * retrieves a date-related attribute from the objectClass (if available) and appends it to the WHERE clause.
+     * Sets a supplier evaluated when the effective WHERE clause is constructed. Its result is combined
+     * with the configured WHERE clause and date condition using {@code AND}.
      *
-     * @return A string representing the final SQL WHERE clause. This clause includes any pre-existing filters
-     *         combined with a date condition if applicable. If no pre-existing filters or date conditions are
-     *         available, just the date condition (or a default value) will be returned.
+     * @param where the condition supplier, or {@code null} to clear it
+     * @return The current {@code QueryBuilder} instance with the specified "where" clause applied.
+     */
+    public QueryBuilder<T> where(Supplier<String> where) {
+        this.whereSupplier = where;
+        return this;
+    }
+
+    /**
+     * Retrieves the current WHERE clause supplier of the query.
+     *
+     * @return the WHERE clause supplier, or {@code null} if none is configured
+     */
+    public Supplier<String> getWhereSupplier() {
+        return whereSupplier;
+    }
+
+    /**
+     * Filters this query to objects linked to the first object retrieved by the master builder, using link type 0.
+     *
+     * @param masterSupplier the builder used to retrieve the master object
+     * @return this builder
+     */
+    public QueryBuilder<T> master(QueryBuilder<?> masterSupplier) {
+        return master(masterSupplier, 0);
+    }
+
+    /**
+     * Filters this query to objects linked to the first object retrieved by the master builder. The master is
+     * retrieved when the effective WHERE clause is constructed; if it is absent, the condition matches nothing.
+     * This replaces any previously configured WHERE clause supplier.
+     *
+     * @param masterSupplier the builder used to retrieve the master object
+     * @param linkType the link type to match
+     * @return this builder
+     */
+    public QueryBuilder<T> master(QueryBuilder<?> masterSupplier, int linkType) {
+        return where(() -> {
+            StoredObject so = masterSupplier.get();
+            if(so == null) return "false";
+            return "T.Id IN (SELECT ToId FROM core.Link WHERE Type=" + linkType + " AND FromId=" + so.getId() + ")";
+        });
+    }
+
+    /**
+     * Filters this query to objects linked to masters matching the supplied builder, using link type 0.
+     *
+     * @param masterSupplier the builder specifying the master class and condition
+     * @return this builder
+     */
+    public QueryBuilder<T> masters(QueryBuilder<?> masterSupplier) {
+        return masters(masterSupplier, 0);
+    }
+
+    /**
+     * Filters this query to objects linked to masters matching the supplied builder's effective WHERE clause.
+     * The master class and condition form a subquery; other master builder settings are not applied.
+     * This replaces any previously configured WHERE clause supplier.
+     *
+     * @param masterSupplier the builder specifying the master class and condition
+     * @param linkType the link type to match
+     * @return this builder
+     */
+    public QueryBuilder<T> masters(QueryBuilder<?> masterSupplier, int linkType) {
+        return where(() -> {
+            ClassAttribute<?> ca = ClassAttribute.get(masterSupplier.getObjectClass());
+            String condition = masterSupplier.getWhereClause();
+            if(condition == null) {
+                condition = "";
+            } else {
+                condition = " WHERE " + condition;
+            }
+            return "T.Id IN (SELECT ToId FROM core.Link WHERE Type=" + linkType + " AND FromId IN (SELECT Id FROM "
+                    + ca.getModuleName() + "." + ca.getTableName()
+                    + condition + "))";
+        });
+    }
+
+    /**
+     * Filters this query to masters of the first object retrieved by the link builder, using link type 0.
+     *
+     * @param linkSupplier the builder used to retrieve the linked object
+     * @return this builder
+     */
+    public QueryBuilder<T> link(QueryBuilder<?> linkSupplier) {
+        return link(linkSupplier, 0);
+    }
+
+    /**
+     * Filters this query to masters of the first object retrieved by the link builder. The linked object is
+     * retrieved when the effective WHERE clause is constructed; if it is absent, the condition matches nothing.
+     * This replaces any previously configured WHERE clause supplier.
+     *
+     * @param linkSupplier the builder used to retrieve the linked object
+     * @param linkType the link type to match
+     * @return this builder
+     */
+    public QueryBuilder<T> link(QueryBuilder<?> linkSupplier, int linkType) {
+        return where(() -> {
+            StoredObject so = linkSupplier.get();
+            if(so == null) return "false";
+            return "T.Id IN (SELECT FromId FROM core.Link WHERE Type=" + linkType + " AND ToId=" + so.getId() + ")";
+        });
+    }
+
+    /**
+     * Filters this query to masters of objects matching the supplied builder, using link type 0.
+     *
+     * @param linkSupplier the builder specifying the linked object class and condition
+     * @return this builder
+     */
+    public QueryBuilder<T> links(QueryBuilder<?> linkSupplier) {
+        return links(linkSupplier, 0);
+    }
+
+    /**
+     * Filters this query to masters of objects matching the supplied builder's effective WHERE clause.
+     * The linked object class and condition form a subquery; other builder settings are not applied.
+     * This replaces any previously configured WHERE clause supplier.
+     *
+     * @param linkSupplier the builder specifying the linked object class and condition
+     * @param linkType the link type to match
+     * @return this builder
+     */
+    public QueryBuilder<T> links(QueryBuilder<?> linkSupplier, int linkType) {
+        return where(() -> {
+            ClassAttribute<?> ca = ClassAttribute.get(linkSupplier.getObjectClass());
+            String condition = linkSupplier.getWhereClause();
+            if(condition == null) {
+                condition = "";
+            } else {
+                condition = " WHERE " + condition;
+            }
+            return "T.Id IN (SELECT FromId FROM core.Link WHERE Type=" + linkType + " AND ToId IN (SELECT Id FROM "
+                    + ca.getModuleName() + "." + ca.getTableName()
+                    + condition + "))";
+        });
+    }
+
+    /**
+     * Gets the effective WHERE clause, applying the configured date period and condition supplier where applicable.
+     *
+     * @return the effective WHERE clause, or {@code null} if no condition is configured
      */
     public String getWhereClause() {
         if(noDate()) {
-            return whereClause;
+            return w(whereClause, whereSupplier);
         }
-        Method m = ClassAttribute.get(objectClass).getMethod("DateAttribute");
         String date = null;
-        if(m != null && m.getReturnType() == String.class) {
-            try {
-                date = (String) m.invoke(null);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
+        if(HasDate.class.isAssignableFrom(objectClass)) {
+            Method m = ClassAttribute.get(objectClass).getMethod("DateAttribute");
+            if (m != null && m.getReturnType() == String.class && Modifier.isStatic(m.getModifiers())) {
+                try {
+                    date = (String) m.invoke(null);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
             }
         }
-        if(date == null) {
+        if (date == null) {
             date = "Date";
         }
         date = date + datePeriod.getDBCondition();
-        return whereClause == null ? date : ("(" + whereClause + ") AND " + date);
+        return w(whereClause == null ? date : ("(" + whereClause + ") AND " + date), whereSupplier);
+    }
+
+    private static String w(String w, Supplier<String> ws) {
+        if(w == null && ws == null) return null;
+        if(ws == null) return w;
+        String s = ws.get();
+        if(s == null) return w;
+        if(w == null) return s;
+        return "(" + w + ") AND " + s;
+    }
+
+    private boolean noDate() {
+        if(datePeriod == null) {
+            return true;
+        }
+        if(HasDate.class.isAssignableFrom(objectClass)) {
+            return false;
+        }
+        ClassAttribute<T> ca = ClassAttribute.get(objectClass);
+        if(!ca.getAttributes().contains("Date")) return true;
+        Method m = ca.getMethod("Date");
+        if(m == null) return true;
+        Class<?> returnType = m.getReturnType();
+        return !Date.class.isAssignableFrom(returnType);
     }
 
     /**
@@ -122,6 +292,15 @@ public class QueryBuilder<T extends StoredObject> {
      * @return a String representing the value of the columns field.
      */
     public String getColumns() {
+        return columns == null || columns.isEmpty() ? null : columns.toString();
+    }
+
+    /**
+     * Retrieves the value of the columns field as a StringList.
+     *
+     * @return a StringList representing the value of the columns field.
+     */
+    public StringList getColumnsList() {
         return columns;
     }
 
@@ -150,17 +329,6 @@ public class QueryBuilder<T extends StoredObject> {
      */
     public boolean getAny() {
         return any;
-    }
-
-    private boolean noDate() {
-        if(datePeriod == null) {
-            return true;
-        }
-        if(HasDate.class.isAssignableFrom(objectClass)) {
-            return false;
-        }
-        ClassAttribute<T> ca = ClassAttribute.get(objectClass);
-        return !ca.getAttributes().contains("Date") || ca.getMethod("Date") == null;
     }
 
     /**
@@ -259,6 +427,16 @@ public class QueryBuilder<T extends StoredObject> {
      * @return The current {@code QueryBuilder} instance with the specified columns applied.
      */
     public QueryBuilder<T> columns(String columns) {
+        return columns(StringList.create(columns));
+    }
+
+    /**
+     * Sets the column names to be retrieved or operated upon in the query being built.
+     *
+     * @param columns A StringList representing the column names to include in the query.
+     * @return The current {@code QueryBuilder} instance with the specified columns applied.
+     */
+    public QueryBuilder<T> columns(StringList columns) {
         this.columns = columns;
         return this;
     }
@@ -352,7 +530,7 @@ public class QueryBuilder<T extends StoredObject> {
      * Get the first link object.
      *
      * @param master Master object.
-     * @return A master instance or null.
+     * @return A linked instance or null.
      */
     public T getLink(StoredObject master) {
         return getLink(master.getId());
@@ -363,7 +541,7 @@ public class QueryBuilder<T extends StoredObject> {
      *
      * @param master Master object.
      * @param linkType Link type.
-     * @return A master instance or null.
+     * @return A linked instance or null.
      */
     public T getLink(StoredObject master, int linkType) {
         return getLink(master.getId(), linkType);
@@ -373,7 +551,7 @@ public class QueryBuilder<T extends StoredObject> {
      * Get the first link object.
      *
      * @param masterId Master Id.
-     * @return A master instance or null.
+     * @return A linked instance or null.
      */
     public T getLink(Id masterId) {
         return getLink(masterId, 0);
@@ -384,7 +562,7 @@ public class QueryBuilder<T extends StoredObject> {
      *
      * @param masterId Master Id.
      * @param linkType Link type.
-     * @return A master instance or null.
+     * @return A linked instance or null.
      */
     public T getLink(Id masterId, int linkType) {
         int limit = this.limit;
@@ -397,8 +575,8 @@ public class QueryBuilder<T extends StoredObject> {
     }
 
     private int count(Supplier<Query> query) {
-        String columns = this.columns;
-        this.columns = StoredObject.COUNT_STAR;
+        StringList columns = this.columns;
+        this.columns = StringList.create(new String[] { StoredObject.COUNT_STAR });
         try {
             return Id.count(query.get());
         } finally {
@@ -422,7 +600,8 @@ public class QueryBuilder<T extends StoredObject> {
      *         object class, columns, where clause, order by clause, distinct columns, transaction, and limits.
      */
     public Query query() {
-        return StoredObject.query(transaction, objectClass, columns, getWhereClause(), orderBy, any, skip, limit, distinctColumns);
+        return StoredObject.query(transaction, objectClass, columns.toString(), getWhereClause(),
+                orderBy, any, skip, limit, distinctColumns);
     }
 
     /**
@@ -488,8 +667,8 @@ public class QueryBuilder<T extends StoredObject> {
      * @return A {@code Query} object representing the links of the given type associated with the specified parent object.
      */
     public Query queryLinks(Id parentId, int linkType) {
-        return parentId.queryLinks(transaction, StoredObject.TYPE_EQUALS + linkType, objectClass, columns, getWhereClause(),
-                orderBy, any, skip, limit, distinctColumns);
+        return parentId.queryLinks(transaction, StoredObject.TYPE_EQUALS + linkType, objectClass,
+                columns.toString(), getWhereClause(), orderBy, any, skip, limit, distinctColumns);
     }
 
     /**
@@ -702,8 +881,8 @@ public class QueryBuilder<T extends StoredObject> {
      * @return a Query object containing the results of the master objects query
      */
     public Query queryMasters(Id linkId, int linkType) {
-        return linkId.queryMasters(transaction, StoredObject.TYPE_EQUALS + linkType, objectClass, columns, getWhereClause(),
-                orderBy, any, skip, limit, distinctColumns);
+        return linkId.queryMasters(transaction, StoredObject.TYPE_EQUALS + linkType, objectClass,
+                columns.toString(), getWhereClause(), orderBy, any, skip, limit, distinctColumns);
     }
 
     /**
@@ -758,7 +937,8 @@ public class QueryBuilder<T extends StoredObject> {
      */
     public String querySQL() {
         return StoredObjectUtility.createSQL(ClassAttribute
-                .get(objectClass), columns, getWhereClause(), orderBy, any, true, skip, limit, distinctColumns);
+                .get(objectClass), columns.toString(), getWhereClause(),
+                orderBy, any, true, skip, limit, distinctColumns);
     }
 
     /**
@@ -883,37 +1063,116 @@ public class QueryBuilder<T extends StoredObject> {
                 "T.Id", condition, null, !any, false, 0, 0, null) + ")"));
     }
 
+    /**
+     * Creates a condition that matches objects whose specified attribute refers to an instance of the given class.
+     * Subclasses are excluded and no additional condition is applied to the referenced objects.
+     *
+     * @param attributeName the attribute to compare with the identifiers of the referenced objects
+     * @param objectClass the class of the referenced objects
+     * @param <O> the referenced object type
+     * @return an encoded condition string
+     */
     public static <O extends StoredObject> String getInCondition(String attributeName, Class<O> objectClass) {
         return getInCondition(attributeName, objectClass, false);
     }
 
+    /**
+     * Creates a condition that matches objects whose specified attribute refers to an instance of the given class.
+     *
+     * @param attributeName the attribute to compare with the identifiers of the referenced objects
+     * @param objectClass the class of the referenced objects
+     * @param any whether instances of subclasses should also be included
+     * @param <O> the referenced object type
+     * @return an encoded condition string
+     */
     public static <O extends StoredObject> String getInCondition(String attributeName, Class<O> objectClass, boolean any) {
         return getInCondition(attributeName, objectClass, null, any);
     }
 
+    /**
+     * Creates a condition that matches objects whose specified attribute refers to an instance of the given class
+     * satisfying the supplied condition. Subclasses are excluded.
+     *
+     * @param attributeName the attribute to compare with the identifiers of the referenced objects
+     * @param objectClass the class of the referenced objects
+     * @param condition the condition applied to the referenced objects, or {@code null} for no additional condition
+     * @param <O> the referenced object type
+     * @return an encoded condition string
+     */
     public static <O extends StoredObject> String getInCondition(String attributeName, Class<O> objectClass,
                                                                  String condition) {
         return getInCondition(attributeName, objectClass, condition, false);
     }
 
+    /**
+     * Creates a condition that matches objects whose specified attribute refers to an instance of the given class
+     * satisfying the supplied condition.
+     *
+     * @param attributeName the attribute to compare with the identifiers of the referenced objects
+     * @param objectClass the class of the referenced objects
+     * @param condition the condition applied to the referenced objects, or {@code null} for no additional condition
+     * @param any whether instances of subclasses should also be included
+     * @param <O> the referenced object type
+     * @return an encoded condition string
+     */
     public static <O extends StoredObject> String getInCondition(String attributeName, Class<O> objectClass,
                                                                  String condition, boolean any) {
         return condition(attributeName, "", objectClass, condition, any);
     }
 
+    /**
+     * Creates a condition that matches objects whose specified attribute does not refer to an instance of the given
+     * class. Subclasses are excluded and no additional condition is applied to the referenced objects.
+     *
+     * @param attributeName the attribute to compare with the identifiers of the referenced objects
+     * @param objectClass the class of the referenced objects
+     * @param <O> the referenced object type
+     * @return an encoded condition string
+     */
     public static <O extends StoredObject> String getNotInCondition(String attributeName, Class<O> objectClass) {
         return getNotInCondition(attributeName, objectClass, false);
     }
 
+    /**
+     * Creates a condition that matches objects whose specified attribute does not refer to an instance of the given
+     * class.
+     *
+     * @param attributeName the attribute to compare with the identifiers of the referenced objects
+     * @param objectClass the class of the referenced objects
+     * @param any whether instances of subclasses should also be included
+     * @param <O> the referenced object type
+     * @return an encoded condition string
+     */
     public static <O extends StoredObject> String getNotInCondition(String attributeName, Class<O> objectClass, boolean any) {
         return getNotInCondition(attributeName, objectClass, null, any);
     }
 
+    /**
+     * Creates a condition that matches objects whose specified attribute does not refer to an instance of the given
+     * class satisfying the supplied condition. Subclasses are excluded.
+     *
+     * @param attributeName the attribute to compare with the identifiers of the referenced objects
+     * @param objectClass the class of the referenced objects
+     * @param condition the condition applied to the referenced objects, or {@code null} for no additional condition
+     * @param <O> the referenced object type
+     * @return an encoded condition string
+     */
     public static <O extends StoredObject> String getNotInCondition(String attributeName, Class<O> objectClass,
                                                                     String condition) {
         return getNotInCondition(attributeName, objectClass, condition, false);
     }
 
+    /**
+     * Creates a condition that matches objects whose specified attribute does not refer to an instance of the given
+     * class satisfying the supplied condition.
+     *
+     * @param attributeName the attribute to compare with the identifiers of the referenced objects
+     * @param objectClass the class of the referenced objects
+     * @param condition the condition applied to the referenced objects, or {@code null} for no additional condition
+     * @param any whether instances of subclasses should also be included
+     * @param <O> the referenced object type
+     * @return an encoded condition string
+     */
     public static <O extends StoredObject> String getNotInCondition(String attributeName, Class<O> objectClass,
                                                                     String condition, boolean any) {
         return condition(attributeName, " NOT", objectClass, condition, any);

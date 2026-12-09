@@ -43,7 +43,7 @@ public class Dashboard extends View implements SingletonLogic, CloseableView {
                 lastUpdate,
                 gui.chartButton(),
                 gui.statusGridButton(),
-                gui.siteViewButton(),
+                //gui.siteViewButton(),
                 gui.commandButton(),
                 gui.consumptionButton(),
                 gui.dataButton(),

@@ -26,14 +26,14 @@ public class StatusGrid extends DataGrid<DataSet.DataStatus> implements Transact
     private final ELabel lastUpdate = new ELabel();
     private Consumer<Id> refresher;
     private final BlockComboField blockField = new BlockComboField();
-    private final Checkbox allBlocks = new Checkbox("All Blocks"),
+    private final Checkbox allBlocks = new Checkbox("All"),
             allAttributes = new Checkbox("All Attributes"),
             commandsOnly = new Checkbox("Controls Only");
     private final GUI gui;
     private volatile boolean updating = false;
 
     public StatusGrid(GUI gui) {
-        super(DataSet.DataStatus.class, StringList.create("Block", "Unit", "Attribute", "Value", "Status", "Time", "Message"));
+        super(DataSet.DataStatus.class, StringList.create("Block AS Where?", "Unit", "Attribute", "Value", "Status", "Time", "Message"));
         this.gui = gui;
         setCaption("Status");
         blockField.addValueChangeListener(e -> loadStatus());
@@ -102,7 +102,7 @@ public class StatusGrid extends DataGrid<DataSet.DataStatus> implements Transact
                 lastUpdate,
                 gui.dashboardButton(),
                 gui.chartButton(),
-                gui.siteViewButton(),
+                //gui.siteViewButton(),
                 gui.commandButton(),
                 gui.consumptionButton(),
                 gui.dataButton(),
@@ -237,5 +237,8 @@ public class StatusGrid extends DataGrid<DataSet.DataStatus> implements Transact
 
     public void setBlock(Block block) {
         blockField.setValue(block);
+        if(block != null) {
+            allBlocks.setLabel(block.getSite().getBlockLabel() + " - All");
+        }
     }
 }

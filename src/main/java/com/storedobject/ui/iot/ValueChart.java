@@ -68,7 +68,7 @@ public class ValueChart extends View implements CloseableView, Transactional {
                         timeStepField,
                         gui.dashboardButton(),
                         gui.statusGridButton(),
-                        gui.siteViewButton(),
+                        //gui.siteViewButton(),
                         gui.commandButton(),
                         gui.consumptionButton(),
                         gui.dataButton(),
@@ -136,8 +136,8 @@ public class ValueChart extends View implements CloseableView, Transactional {
     }
 
     private void chooseValueSet() {
-        List<DataValue> values = new ArrayList<>();
-        buildTree(values);
+        List<DataValue> values = DataValue.buildList(block,
+                ds -> ds.getValueDefinition().getShowChart(), DataValue::new);
         values.sort(Comparator.comparing(dv -> dv.getDataStatus().getValueDefinition().getCaption()));
         new SelectValues(values).execute();
     }
@@ -324,22 +324,6 @@ public class ValueChart extends View implements CloseableView, Transactional {
             }
         }
         return false;
-    }
-
-    private void buildTree(List<DataValue> values) {
-        DataSet.getSites().stream().filter(s -> s.getSite().getId().equals(gui.getSite().getId()))
-                .forEach(s -> buildBranches(values, s));
-    }
-
-    private void buildBranches(List<DataValue> values, DataSet.AbstractData parent) {
-        parent.children().forEach(row -> {
-            if(row instanceof DataSet.UnitData ud && ud.getUnit().getBlockId().equals(block.getId())) {
-                ud.getDataStatus().stream()
-                        .filter(ds -> ds.getValueDefinition().getShowChart())
-                        .forEach(ds -> values.add(new DataValue(ud, ds)));
-            }
-            buildBranches(values, row);
-        });
     }
 
     final class DataValue extends com.storedobject.iot.DataSet.DataValue

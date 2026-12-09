@@ -12,9 +12,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.function.*;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
@@ -527,17 +525,42 @@ public class DataSet {
          */
         public <D extends Data> void retrieveHistory(long periodInMilliseconds, int stepInMinutes, BiConsumer<Long, V> consumer) {
             @SuppressWarnings("unchecked") Class<D> dClass = (Class<D>) getValueDefinition().getDataClass();
+            if(periodInMilliseconds <= 0 || stepInMinutes <= 0) return;
+            long step = ((long) stepInMinutes * 60000L);
             long now = DateUtility.now().getTime();
             Query q = QueryBuilder.from(dClass).columns("CollectedAt," + getValueDefinition().getName())
-                    .where("Unit=" + getUnit().getId() + " AND CollectedAt BETWEEN " + (now - periodInMilliseconds) + " AND " + now).
+                    .where("Unit=" + getUnit().getId() + " AND CollectedAt BETWEEN "
+                            + (now - periodInMilliseconds - (step >> 1)) + " AND " + (now - (step >> 1))).
                     orderBy("CollectedAt DESC").query();
+            V v = getValue();
+            consumer.accept(now, v);
+            now -= (step >> 1);
+            now -= step;
             long at;
+            double val = v instanceof Double d ? d : ((Boolean)v ? 1 : 0);
+            int c = 1;
             for(ResultSet rs: q) {
                 try {
                     at = rs.getLong(1);
+                    v = valueFromRS(rs);
                     if(at <= now) {
-                        consumer.accept(at, valueFromRS(rs));
-                        now -= (long) stepInMinutes * 60000L;
+                        if(at != now) {
+                            val /= c;
+                            if(v instanceof Double) {
+                                // noinspection unchecked
+                                v = (V) ((Double)val);
+                            } else {
+                                //noinspection unchecked
+                                v = (V) ((Boolean)(val > 0.5));
+                            }
+                        }
+                        consumer.accept(now - (step >> 1), v);
+                        val = v instanceof Double d ? d : ((Boolean)v ? 1 : 0);
+                        c = 1;
+                        now -= step;
+                    } else {
+                        val += v instanceof Double d ? d : ((Boolean)v ? 1 : 0);
+                        c++;
                     }
                 } catch (SQLException ignored) {
                 }
@@ -555,19 +578,21 @@ public class DataSet {
          */
         public static DataStatus<?> get(Id siteId, long sensorId) {
             for(SiteData sd: DataSet.sites) {
-                if(sd.site.getId().equals(siteId)) {
-                    for(AbstractData ad: sd.children()) {
-                        for(AbstractData uhd: ad.children()) {
-                            if(uhd instanceof UnitHeaderData d) {
-                                for(DataStatus<?> ds: d.statusList) {
-                                    if(ds.getId() == sensorId) {
-                                        return ds;
-                                    }
+                if(!sd.site.getId().equals(siteId)) {
+                    continue;
+                }
+                for(AbstractData uhd: sd.children()) {
+                    for(AbstractData ud: uhd.children()) {
+                        if (ud instanceof UnitData d) {
+                            for (DataStatus<?> ds : d.statusList) {
+                                if (ds.getId() == sensorId) {
+                                    return ds;
                                 }
                             }
                         }
                     }
                 }
+                return null;
             }
             return null;
         }
@@ -1241,6 +1266,49 @@ public class DataSet {
             this.dataStatus = dataStatus;
         }
 
+        public void dispose() {
+            if(dataValues != null) dataValues.dispose();
+        }
+
+        public static DataValue build(DataStatus<?> dataStatus, long from, long to) {
+            List<DataValue> list = buildList(dataStatus.getUnit().getBlock(),
+                    ds -> dataStatus.getId() == ds.getId());
+            if(list.isEmpty()) return null;
+            new DataValues(list, from, to);
+            return list.getFirst();
+        }
+
+        public static List<DataValue> buildList(Block block, Predicate<DataStatus<?>> dataStatus) {
+            return buildList(block, dataStatus, DataValue::new);
+        }
+
+        public static <DV extends DataValue> List<DV> buildList(Block block, Predicate<DataStatus<?>> dataStatus,
+                                                BiFunction<AbstractData, DataStatus<?>, DV> dataValueFunction) {
+            List<DV> list = new ArrayList<>();
+            buildTree(block.getSiteId(), block.getId(), list, dataStatus, dataValueFunction);
+            return list;
+        }
+
+        private static <DV extends DataValue> void buildTree(Id siteId, Id blockId, List<DV> values,
+                                                             Predicate<DataStatus<?>> dataStatus,
+                                                             BiFunction<AbstractData, DataStatus<?>, DV> dataValueFunction) {
+            DataSet.getSites().stream().filter(s -> s.getSite().getId().equals(siteId))
+                    .forEach(s -> buildBranches(blockId, values, s, dataStatus, dataValueFunction));
+        }
+
+        private static <DV extends DataValue> void buildBranches(Id blockId, List<DV> values, DataSet.AbstractData parent,
+                                          Predicate<DataStatus<?>> dataStatus,
+                                          BiFunction<AbstractData, DataStatus<?>, DV> dataValueFunction) {
+            parent.children().forEach(row -> {
+                if(row instanceof DataSet.UnitData ud && ud.getUnit().getBlockId().equals(blockId)) {
+                    ud.getDataStatus().stream()
+                            .filter(dataStatus)
+                            .forEach(ds -> values.add(dataValueFunction.apply(ud, ds)));
+                }
+                buildBranches(blockId, values, row, dataStatus, dataValueFunction);
+            });
+        }
+
         private void sanitize() {
             isMine(data);
         }
@@ -1383,5 +1451,35 @@ public class DataSet {
                 }
             }
         }
+    }
+
+    public static DataStatus<?> findDataStatus(Block block, String key) {
+        int p = key.indexOf('.');
+        if(p <= 0) return null;
+        String unitName = key.substring(0, p);
+        key = key.substring(p + 1);
+        if(key.startsWith("sensor-")) {
+            key = key.substring(7);
+        }
+        synchronized(sites) {
+            SiteData sd = sites.stream().filter(s -> s.site.getId().equals(block.getSiteId())).findAny().orElse(null);
+            if(sd == null) {
+                return null;
+            }
+            Unit u;
+            for(UnitHeaderData uhd: sd.units) {
+                for(UnitData ud: uhd.units) {
+                   u = ud.unit;
+                   if(!u.getUniqueName().equals(unitName)) {
+                       continue;
+                   }
+                   for(DataStatus<?> ds: ud.statusList) {
+                       if(ds.valueDefinition.getName().equals(key)) return ds;
+                   }
+                   return null;
+                }
+            }
+        }
+        return null;
     }
 }

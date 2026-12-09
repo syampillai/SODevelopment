@@ -70,7 +70,7 @@ public class P5Editor extends AbstractTextContentEditor<P5> {
     @Override
     protected String getLabel(String fieldName) {
         if("Content".equals(fieldName)) {
-            return "Processing Language Source";
+            return "Standalone P5 Sketch";
         }
         return super.getLabel(fieldName);
     }

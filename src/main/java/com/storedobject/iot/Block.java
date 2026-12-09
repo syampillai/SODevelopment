@@ -9,7 +9,9 @@ import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -35,13 +37,14 @@ import java.util.stream.Collectors;
  */
 public final class Block extends AbstractUnit {
 
+    private static final Map<Id, P5> dashboards = new HashMap<>();
     private static final String DEFAULT_STYLE = "font-weight:bold\nfont-size:xx-large";
     private static final String[] layoutStyleValues = Unit.getOrdinalityValues();
     private int code, layoutStyle = 0;
     private String imageName;
     private int captionX, captionY;
     private String captionStyle;
-    private Id siteId, messageGroupId = Id.ZERO;
+    private Id siteId, messageGroupId = Id.ZERO, dashboardId = Id.ZERO;
     private Site site;
 
     /**
@@ -69,6 +72,7 @@ public final class Block extends AbstractUnit {
         columns.add("CaptionStyle", "text");
         columns.add("MessageGroup", "id");
         columns.add("LayoutStyle", "int");
+        columns.add("Dashboard", "id");
     }
 
     /**
@@ -140,6 +144,7 @@ public final class Block extends AbstractUnit {
     @Override
     public void saved() throws Exception {
         super.saved();
+        dashboards.remove(dashboardId);
         site = null;
         getTransaction().addCommitListener(t -> Controller.restart());
     }
@@ -407,6 +412,73 @@ public final class Block extends AbstractUnit {
     }
 
     /**
+     * Sets the dashboard associated with this block.
+     *
+     * @param dashboardId The identifier of the dashboard to be set.
+     */
+    public void setDashboard(Id dashboardId) {
+        this.dashboardId = dashboardId;
+    }
+
+    /**
+     * Sets the dashboard for the block using a {@link BigDecimal} value.
+     *
+     * @param idValue The {@link BigDecimal} value to be used to create an {@link Id}
+     *                for the dashboard.
+     */
+    public void setDashboard(BigDecimal idValue) {
+        setDashboard(new Id(idValue));
+    }
+
+    /**
+     * Sets the dashboard associated with this block by converting the provided {@link P5}
+     * object to its corresponding identifier. If the provided dashboard is null, it sets the
+     * dashboard identifier to null.
+     *
+     * @param dashboard The {@link P5} object representing the dashboard to associate
+     *                     with this block, or null to clear the association.
+     */
+    public void setDashboard(P5 dashboard) {
+        setDashboard(dashboard == null ? null : dashboard.getId());
+    }
+
+    /**
+     * Retrieves the identifier of the dashboard associated with the block.
+     *
+     * @return the ID of the dashboard, or null if no dashboard is associated.
+     */
+    @Column(order = 2000, required = false)
+    public Id getDashboardId() {
+        return dashboardId;
+    }
+
+    /**
+     * Retrieves the associated {@link P5} for this Block. If no specific
+     * Dashboard is linked to this Block, the default Dashboard of the current
+     * Site is returned.
+     *
+     * @return The {@code Dashboard} associated with this Block, or the default
+     *         {@code Dashboard} of the Site if none is specifically associated.
+     */
+    public P5 getDashboard() {
+        P5 p5 = dashboards.get(dashboardId);
+        if(p5 != null) return p5;
+        if(!Id.isNull(dashboardId)) {
+            p5 = getRelated(P5.class, dashboardId);
+        }
+        if(p5 == null) {
+            p5 = getSite().getDashboard();
+        }
+        if(p5 == null) {
+            p5 = dashboards.values().stream().findFirst().orElse(null);
+        }
+        if(p5 != null) {
+            dashboards.put(dashboardId, p5);
+        }
+        return p5;
+    }
+
+    /**
      * Validates the data of the Block object by performing various checks such as ensuring certain fields are populated, validating relationships,
      * and defaulting missing attributes where necessary.
      *
@@ -422,6 +494,7 @@ public final class Block extends AbstractUnit {
                 imageName = defaultImageName();
             }
             messageGroupId = tm.checkType(this, messageGroupId, MessageGroup.class, true);
+            dashboardId = tm.checkType(this, dashboardId, P5.class, true);
         }
         super.validateData(tm);
     }

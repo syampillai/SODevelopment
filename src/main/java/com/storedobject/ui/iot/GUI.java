@@ -41,6 +41,7 @@ public class GUI implements Executable {
     final Application application;
     private String siteViewLabel = "Site View";
     BlockView blockView;
+    BlockDashboard dashboard;
     boolean allowCommand = true;
     boolean allowDownload = true;
     boolean allowStatus = true;
@@ -200,6 +201,14 @@ public class GUI implements Executable {
      * been commented out.
      */
     public void showDashboard() {
+        if(dashboard != null) {
+            Block block = getBlock();
+            if(block != null) {
+                dashboard.setBlock(block);
+            }
+            dashboard.execute();
+            return;
+        }
         if(blockView != null) {
             Block block = getBlock();
             if(block != null) {
@@ -540,7 +549,7 @@ public class GUI implements Executable {
      *                   it formats and appends the time to the label.
      */
     void lastUpdate(ELabel lastUpdate) {
-        lastUpdate.clearContent().append("Last update at: ");
+        lastUpdate.clearContent().append("Last updated: ");
         if (DataSet.getTime() == 0) {
             lastUpdate.append("UNKNOWN", Application.COLOR_ERROR);
         } else {
@@ -588,6 +597,15 @@ public class GUI implements Executable {
      */
     public void setBlockView(BlockView blockView) {
         this.blockView = blockView;
+    }
+
+    /**
+     * Sets the active block dashboard instance.
+     *
+     * @param blockDashboard The BlockDashboard instance to be set.
+     */
+    public void setBlockDashboard(BlockDashboard blockDashboard) {
+        this.dashboard = blockDashboard;
     }
 
     /**

@@ -1,9 +1,11 @@
 package com.storedobject.ui.accounts;
 
+import com.storedobject.core.AccountChart;
 import com.storedobject.core.SystemEntity;
 import com.storedobject.ui.Application;
 import com.storedobject.ui.ObjectField;
 import com.storedobject.ui.Transactional;
+import com.storedobject.vaadin.ChoicesField;
 import com.storedobject.vaadin.DataForm;
 import com.storedobject.vaadin.DateField;
 import com.storedobject.vaadin.View;
@@ -16,6 +18,7 @@ public class TrialBalance extends DataForm implements Transactional {
     private DateField dateField;
     private Date date;
     private SystemEntity systemEntity;
+    private final ChoicesField categories = new ChoicesField("Include Categories", AccountChart.getCategoryValues());
 
     public TrialBalance() {
         super("Trial Balance", "View", "Quit");
@@ -47,6 +50,9 @@ public class TrialBalance extends DataForm implements Transactional {
             dateField.setValue(date);
             dateField.setReadOnly(true);
         }
+        addField(categories);
+        setRequired(categories);
+        categories.setValue(0xFF);
     }
 
     @Override
@@ -68,7 +74,7 @@ public class TrialBalance extends DataForm implements Transactional {
             date = dateField.getValue();
         }
         Application a = Application.get();
-        a.view("Trial Balance", new com.storedobject.report.TrialBalance(a, systemEntity, date));
+        a.view("Trial Balance", new com.storedobject.report.TrialBalance(a, systemEntity, date, categories.getValue()));
         return true;
     }
 }

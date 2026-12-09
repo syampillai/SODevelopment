@@ -2,15 +2,14 @@ package com.storedobject.ui.iot;
 
 import com.storedobject.iot.Block;
 import com.storedobject.iot.Site;
-import com.storedobject.ui.ObjectComboField;
 import com.storedobject.ui.Transactional;
 import com.storedobject.vaadin.DataForm;
 import com.storedobject.vaadin.View;
 
 public abstract class BlockSelector extends DataForm implements Transactional {
 
-    private final ObjectComboField<Site> siteField = new ObjectComboField<>("Site", Site.class, "Active");
-    private final BlockComboField blockField = new BlockComboField("Building/Block");
+    private final SiteComboField siteField = new SiteComboField("Site");
+    private final BlockComboField blockField = new BlockComboField();
     private Block block;
 
     public BlockSelector(String caption) {
@@ -23,6 +22,7 @@ public abstract class BlockSelector extends DataForm implements Transactional {
 
     public BlockSelector(String caption, Block block, Site site) {
         super(caption);
+        blockField.setAutoLabel(true);
         addField(siteField, blockField);
         siteField.addValueChangeListener(e -> {
             Site s = e.getValue();

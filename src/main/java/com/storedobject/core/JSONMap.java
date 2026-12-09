@@ -98,6 +98,11 @@ public class JSONMap implements Map<String, Object>, Serializable {
     }
 
     @Override
+    public String toString() {
+        return toJSON().toPrettyString();
+    }
+
+    @Override
     public Object remove(Object o) {
         return map.remove(o);
     }
@@ -343,11 +348,6 @@ public class JSONMap implements Map<String, Object>, Serializable {
         Array a = new Array();
         put(key, a);
         return a;
-    }
-
-    @Override
-    public String toString() {
-        return toJSON().toPrettyString();
     }
 
     public static class Array {

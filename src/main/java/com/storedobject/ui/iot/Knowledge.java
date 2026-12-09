@@ -74,7 +74,7 @@ public class Knowledge extends com.storedobject.ui.ai.Knowledge {
     public String getStartingPrompt() {
         Block b = getBlock();
         if(b == null) return null;
-        return "Selected block ID = " + b.getId() + ", show me its details";
+        return "Selected block ID = " + b.getId() + ", show me its sensor details with IDs";
     }
 
     @Override
@@ -135,18 +135,26 @@ public class Knowledge extends com.storedobject.ui.ai.Knowledge {
             return sensorData.buildAll().toJSON().getString();
         }
 
-        @Tool("Get sensor data history for a sensor as a JSON string")
+        @Tool("""
+              Get sensor data history for a sensor as a JSON string.
+              A time-step should be specified to reduce the number of values returned.
+              """)
         public String getHistory(@P("ID of the sensor")  long sensorId,
-                                 @P("Time period in minutes") long timePeriod,
+                                 @P("Time period in minutes (backword from now)") int timePeriod,
                                  @P("Time step in minutes") int timeStep) {
             JSONMap map = new JSONMap();
-            DataSet.DataStatus<?> ds = DataSet.DataStatus.get(getSelected(Site.class).getId(), sensorId);
+            Block block = getBlock();
+            DataSet.DataStatus<?> ds = DataSet.DataStatus.get(block.getSiteId(), sensorId);
             if(ds == null) {
                 map.put("error", "Sensor not found - " + sensorId);
                 return map.toJSON().toString();
             }
-            map.put("Info", "Sensor data history for the sensor");
-            timePeriod = DateUtility.now().getTime() - timePeriod;
+            JSONMap.Array a = map.array("data");
+            ds.retrieveHistory(60000L * timePeriod, timeStep, (time, value) -> {
+                JSONMap m = a.map();
+                m.put("time", new Timestamp(time));
+                m.put("value", value);
+            });
             return map.toJSON().toString();
         }
     }
@@ -214,7 +222,7 @@ public class Knowledge extends com.storedobject.ui.ai.Knowledge {
             Map<String, Object> m = new TreeMap<>();
             m.put("Sensor-ID", ds.getId());
             m.put("Name", ds.getValueDefinition().getName());
-            m.put("Label", ds.getValueDefinition().getLabel());
+            m.put("Label", ds.getValueDefinition().getCaption());
             if(ds instanceof DataSet.LimitStatus ls) {
                 paint(ls, m);
             } else if(ds instanceof DataSet.AlarmStatus as) {

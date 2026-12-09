@@ -19,13 +19,14 @@ import java.time.ZoneOffset;
  */
 public final class Site extends StoredObject {
 
-    private String name, imageName;
+    private String name, imageName, blockLabel;
     private String project;
     private String timeZone = "GMT";
     private ZoneId zoneId;
     private int code;
     private boolean active;
-    private Id messageGroupId;
+    private Id messageGroupId, dashboardId = Id.ZERO;
+    private P5 dashboard;
 
     /**
      * Constructs a new instance of the Site class.
@@ -53,8 +54,10 @@ public final class Site extends StoredObject {
         columns.add("TimeZone","text");
         columns.add("Code", "int");
         columns.add("ImageName", "text");
+        columns.add("BlockLabel", "text");
         columns.add("Active", "boolean");
         columns.add("MessageGroup", "id");
+        columns.add("Dashboard", "id");
     }
 
     /**
@@ -220,6 +223,28 @@ public final class Site extends StoredObject {
     }
 
     /**
+     * Sets the label for the block or building associated with the site.
+     *
+     * @param blockLabel The label to set for the block or building.
+     */
+    public void setBlockLabel(String blockLabel) {
+        this.blockLabel = blockLabel;
+    }
+
+    /**
+     * Retrieves the label for the block or building associated with the site.
+     *
+     * @return the label for the block or building, or null if no label is set
+     */
+    @Column(order = 600, caption = "Block Label")
+    public String getBlockLabel() {
+        if(blockLabel == null || blockLabel.isEmpty()) {
+            blockLabel = "Block/Building";
+        }
+        return blockLabel;
+    }
+
+    /**
      * Sets the active status for the site.
      *
      * @param active A boolean value indicating whether the site is active (true) or inactive (false).
@@ -286,6 +311,63 @@ public final class Site extends StoredObject {
     }
 
     /**
+     * Sets the dashboard associated with this site.
+     *
+     * @param dashboardId The identifier of the dashboard to be set.
+     */
+    public void setDashboard(Id dashboardId) {
+        this.dashboardId = dashboardId;
+    }
+
+    /**
+     * Sets the dashboard for the site using a {@link BigDecimal} value.
+     *
+     * @param idValue The {@link BigDecimal} value to be used to create an {@link Id}
+     *                for the dashboard.
+     */
+    public void setDashboard(BigDecimal idValue) {
+        setDashboard(new Id(idValue));
+    }
+
+    /**
+     * Sets the dashboard associated with site block by converting the provided {@link P5}
+     * object to its corresponding identifier. If the provided dashboard is null, it sets the
+     * dashboard identifier to null.
+     *
+     * @param dashboard The {@link P5} object representing the dashboard to associate
+     *                     with this site, or null to clear the association.
+     */
+    public void setDashboard(P5 dashboard) {
+        setDashboard(dashboard == null ? null : dashboard.getId());
+    }
+
+    /**
+     * Retrieves the identifier of the dashboard associated with the site.
+     *
+     * @return the ID of the dashboard, or null if no dashboard is associated.
+     */
+    @Column(order = 2000, required = false)
+    public Id getDashboardId() {
+        return dashboardId;
+    }
+
+    /**
+     * Retrieves the associated {@link P5} for this site.
+     *
+     * @return The {@code Dashboard} associated with this site.
+     */
+    public P5 getDashboard() {
+        if(dashboard == null) {
+            dashboard = getRelated(P5.class, dashboardId);
+            if(dashboard == null) {
+                dashboard = new P5();
+                dashboard.makeVirtual();
+            }
+        }
+        return dashboard.isVirtual() ? null : dashboard;
+    }
+
+    /**
      * This method is triggered after the object is saved to the storage.
      * It ensures proper functionality by invoking the parent class's
      * `saved()` method for maintaining standard behaviors and then
@@ -296,6 +378,7 @@ public final class Site extends StoredObject {
     @Override
     public void saved() throws Exception {
         super.saved();
+        dashboard = null;
         DataSet.refresh();
     }
 

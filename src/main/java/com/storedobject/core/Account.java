@@ -1,5 +1,6 @@
 package com.storedobject.core;
 
+import com.storedobject.accounts.CashAccount;
 import com.storedobject.common.SORuntimeException;
 import com.storedobject.core.annotation.Column;
 import com.storedobject.core.annotation.SetNotAllowed;
@@ -330,6 +331,18 @@ public class Account extends StoredObject implements OfEntity, HasName {
         return openingBalanceLC;
     }
 
+    public final Money getFinancialBalance() {
+        return con(getLocalCurrencyBalance());
+    }
+
+    public final Money getFinancialBalance(Date date) {
+        return con(getLocalCurrencyBalance(date));
+    }
+
+    private Money con(Money m) {
+        return ((accountStatus >> 4) & 1) == 0 ? m.negate() : m;
+    }
+
     public final boolean isLocalCurrency() {
         return balance.getCurrency() == balanceLC.getCurrency();
     }
@@ -506,7 +519,7 @@ public class Account extends StoredObject implements OfEntity, HasName {
         if(ac == null) {
             throw new Invalid_Value("Account Chart");
         }
-        if(!ac.getAccountsAllowed()) {
+        if(!ac.getAccountsAllowed() && inserted()) {
             throw new Invalid_State("Account Chart '" + ac.getName() + "' doesn't allow accounts");
         }
         checkCash(ac);
@@ -515,14 +528,16 @@ public class Account extends StoredObject implements OfEntity, HasName {
     }
 
     private void checkCash(AccountChart chart) throws Invalid_State {
-        if(getClass() == Account.class && (contains(chart.getName(), "cash") || contains(name, "cash"))) {
-            throw new Invalid_State("Invalid cash account type");
+        if((containsCash(chart.getName()) || containsCash(name)) && getClass() != CashAccount.class) {
+            throw new Invalid_State("Invalid cash account type: " + getClass().getName());
+        }
+        if(getClass() == CashAccount.class && !chart.getStrictBalanceControl()) {
+            throw new Invalid_State("Cash account '" + name + "' doesn't have strict balance control");
         }
     }
 
-    private boolean contains(String in, String e) {
-        in = " " + in.toLowerCase() + " ";
-        return in.contains(" " + e + " ");
+    private boolean containsCash(String in) {
+        return (" " + in.toLowerCase() + " ").contains(" cash ");
     }
 
     /**
@@ -618,7 +633,7 @@ public class Account extends StoredObject implements OfEntity, HasName {
     }
 
     public final AccountChart getChart() {
-        return get(AccountChart.class, chartId);
+        return AccountChart.getFor(chartId);
     }
 
     /**

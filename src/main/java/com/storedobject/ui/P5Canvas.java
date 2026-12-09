@@ -5,7 +5,6 @@ import com.storedobject.core.P5;
 import com.storedobject.core.StringUtility;
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.HasSize;
 import com.vaadin.flow.component.Tag;
 import com.vaadin.flow.component.dependency.JsModule;
 import com.vaadin.flow.component.dependency.NpmPackage;
@@ -48,7 +47,7 @@ import java.util.regex.Pattern;
 @Tag("so-p5")
 @NpmPackage(value = "p5", version = "^2.3.4")
 @JsModule("./so/p5/so-p5.js")
-public class P5Canvas extends Component implements HasSize {
+public class P5Canvas extends Component {
 
     private static final Pattern INSTANCE_HOOKS = Pattern.compile(
             "\\b([a-zA-Z_$][\\w$]*)\\s*\\.\\s*(setup|draw)\\s*=",
