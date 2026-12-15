@@ -1,5 +1,6 @@
 package com.storedobject.iot;
 
+import com.storedobject.common.TriConsumer;
 import com.storedobject.core.GlobalProperty;
 import com.storedobject.core.SOException;
 import com.storedobject.core.StoredObject;
@@ -65,5 +66,16 @@ public class MQTTDataCollector extends DaemonJob {
             throw new SOException("Data collector not running");
         }
         instance.mqtt.publish(command);
+    }
+
+    public static void setNoAttributeAction(TriConsumer<String, String, Object> action) throws SOException {
+        if(action == null) {
+            DataCollector.setNoAttribute(null, null);
+            return;
+        }
+        if(instance == null || instance.mqtt == null) {
+            throw new SOException("Data collector not running");
+        }
+        DataCollector.setNoAttribute(action, instance.mqtt);
     }
 }

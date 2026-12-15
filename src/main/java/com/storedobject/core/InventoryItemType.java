@@ -287,7 +287,7 @@ public class InventoryItemType extends StoredObject implements HasChildren, HasI
             return true;
         }
         return switch (hSNCode.length()) {
-            case 2, 6, 8, 10 -> false;
+            case 2, 6, 4, 8 -> false;
             default -> true;
         };
     }
