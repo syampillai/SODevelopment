@@ -34,10 +34,31 @@ public class BatchBuilder<T extends StoredObject> {
      * Creates a batch builder for all objects of the specified class.
      *
      * @param objectClass the class of objects to retrieve
-     * @param batchSize the maximum number of objects to fetch in each batch; values less than or equal to zero use 10
+     * @param batchSize the maximum number of objects to fetch in each batch; values less than or equal to zero use 100
      */
     public BatchBuilder(Class<T> objectClass, int batchSize) {
-        this(QueryBuilder.from(objectClass), batchSize);
+        this(objectClass, false, batchSize);
+    }
+
+    /**
+     * Creates a batch builder for all objects of the specified class, using the default batch size.
+     *
+     * @param objectClass the class of objects to retrieve
+     * @param any whether to retrieve all objects, including those who are inherited or not.
+     */
+    public BatchBuilder(Class<T> objectClass, boolean any) {
+        this(objectClass, false, 0);
+    }
+
+    /**
+     * Creates a batch builder for all objects of the specified class.
+     *
+     * @param objectClass the class of objects to retrieve
+     * @param any whether to retrieve all objects, including those who are inherited or not.
+     * @param batchSize the maximum number of objects to fetch in each batch; values less than or equal to zero use 100
+     */
+    public BatchBuilder(Class<T> objectClass, boolean any, int batchSize) {
+        this(QueryBuilder.from(objectClass).any(any), batchSize);
     }
 
     /**
@@ -53,11 +74,11 @@ public class BatchBuilder<T extends StoredObject> {
      * Creates a batch builder for the specified query.
      *
      * @param queryBuilder the query defining which objects to retrieve
-     * @param batchSize the maximum number of objects to fetch in each batch; values less than or equal to zero use 10
+     * @param batchSize the maximum number of objects to fetch in each batch; values less than or equal to zero use 100
      */
     public BatchBuilder(QueryBuilder<T> queryBuilder, int batchSize) {
         this.queryBuilder = queryBuilder;
-        this.batchSize = batchSize <= 0 ? 10 : batchSize;
+        this.batchSize = batchSize <= 0 ? 100 : batchSize;
     }
 
     /**
