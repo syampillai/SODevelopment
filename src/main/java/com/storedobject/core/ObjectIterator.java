@@ -730,4 +730,16 @@ public abstract class ObjectIterator<O extends StoredObject> implements Iterator
                                                                             Function<FROM, TO> converter) {
         return create();
     }
+
+    /**
+     * Create an iterator from a supplier that keeps providing new iterators. The iterations will continue until
+     * all iterators returned by the supplier are exhausted.
+     *
+     * @param supplier Supplier of iterators.
+     * @return Iterator created.
+     * @param <O> Type of object of the iterator to create.
+     */
+    public static <O extends StoredObject> ObjectIterator<O> create(Supplier<ObjectIterator<O>> supplier) {
+        return create();
+    }
 }
