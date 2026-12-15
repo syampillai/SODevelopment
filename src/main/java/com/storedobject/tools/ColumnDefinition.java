@@ -111,6 +111,9 @@ public class ColumnDefinition extends com.storedobject.core.StoredObject impleme
     public void setSetAllowed(boolean setAllowed) {
     }
 
+    public void setNotes(String notes) {
+    }
+
     public String getNotes() {
         return null;
     }
