@@ -61,11 +61,6 @@ public class Workbook implements org.apache.poi.ss.usermodel.Workbook {
     }
 
     @Override
-    public int getNumberOfFontsAsInt() {
-        return getNumberOfFonts();
-    }
-
-    @Override
     public Font getFontAt(int index) {
         return null;
     }
