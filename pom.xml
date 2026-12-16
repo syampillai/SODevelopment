@@ -18,7 +18,17 @@
     <url>https://github.com/syampillai/SODevelopment</url>
 
     <properties>
+        <so-common-version>6.2.4</so-common-version>
+
+        <annotations-version>4.10.5</annotations-version>
+        <jackson-version>3.3.1</jackson-version>
+        <commons-codec-version>1.23.0</commons-codec-version>
+        <old-jackson-version>2.23.1</old-jackson-version>
         <jwt-version>0.13.0</jwt-version>
+        <asm-version>9.11.1</asm-version>
+        <batik-version>1.19</batik-version>
+        <poi-version>6.0.1</poi-version>
+
     </properties>
 
     <licenses>
@@ -61,15 +71,20 @@
 
         <!-- Forcing the latest versions of Jackson -->
         <dependency>
+            <groupId>com.storedobject</groupId>
+            <artifactId>so-common</artifactId>
+            <version>${so-common-version}</version>
+        </dependency>
+        <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-core</artifactId>
-            <version>2.22.4</version>
+            <version>${old-jackson-version}</version>
             <scope>compile</scope>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>2.22.4</version>
+            <version>${old-jackson-version}</version>
             <scope>compile</scope>
         </dependency>
         <dependency>
@@ -152,7 +167,7 @@
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>
-            <version>5.5.1</version>
+            <version>${poi-version}</version>
         </dependency>
 
         <!-- MQTT for IOT -->
